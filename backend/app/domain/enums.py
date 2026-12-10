@@ -1,0 +1,118 @@
+"""Enumerations shared by the database, the API and the agent graph.
+
+Values are lowercase snake_case strings. They are stored as text in PostgreSQL
+(guarded by CHECK constraints) and appear verbatim in JSON, so renaming a value
+is a breaking change that needs a migration.
+"""
+
+from enum import StrEnum
+
+
+class Rail(StrEnum):
+    """The payment rail a transfer travels on."""
+
+    ONELINK_IBFT = "onelink_ibft"
+    """Interbank funds transfer through the 1LINK switch."""
+    RAAST = "raast"
+    """SBP's instant payment system."""
+    WALLET = "wallet"
+    """Internal transfer between two accounts of the same wallet or EMI."""
+
+
+class SourceSystem(StrEnum):
+    """The system of record an event was read from."""
+
+    WALLET_LEDGER = "wallet_ledger"
+    ONELINK = "onelink"
+    RAAST = "raast"
+
+
+class EventType(StrEnum):
+    """What a single source record says happened to a payment."""
+
+    INITIATED = "initiated"
+    """The sender submitted the transfer."""
+    DEBITED = "debited"
+    """The sender's account was debited."""
+    FORWARDED = "forwarded"
+    """The transfer was handed to the switch or rail (the first switch-leg event)."""
+    CREDITED = "credited"
+    """The beneficiary's account was credited."""
+    FAILED = "failed"
+    """The switch or beneficiary institution rejected the transfer."""
+    TIMED_OUT = "timed_out"
+    """The switch reported no response from the beneficiary institution in time."""
+    REVERSED = "reversed"
+    """The debit was returned to the sender."""
+
+
+class PaymentState(StrEnum):
+    """Lifecycle state of a correlated payment.
+
+    Allowed transitions: ``sent -> in_transit``, ``sent -> credited`` (wallet rail only),
+    ``in_transit -> credited | failed | reversed`` and ``failed -> reversed``. Any other
+    transition is held as an anomaly rather than applied. Conditions that can hold in
+    any state (stuck, duplicate, amount mismatch) are flags on the payment, not states.
+    """
+
+    SENT = "sent"
+    IN_TRANSIT = "in_transit"
+    CREDITED = "credited"
+    FAILED = "failed"
+    REVERSED = "reversed"
+
+    @property
+    def is_terminal(self) -> bool:
+        return self in _TERMINAL_PAYMENT_STATES
+
+
+_TERMINAL_PAYMENT_STATES = frozenset(
+    {PaymentState.CREDITED, PaymentState.FAILED, PaymentState.REVERSED}
+)
+
+
+class ComplaintChannel(StrEnum):
+    WHATSAPP = "whatsapp"
+    IN_APP = "in_app"
+    SMS = "sms"
+    EMAIL = "email"
+    PHONE = "phone"
+    BRANCH = "branch"
+
+
+class SlaCategory(StrEnum):
+    """SBP complaint category, which selects the resolution deadline."""
+
+    CATEGORY_A = "category_a"
+    """Simple minor complaint."""
+    CATEGORY_B = "category_b"
+    """Other minor complaint."""
+    MAJOR = "major"
+
+
+class CaseStatus(StrEnum):
+    NEW = "new"
+    LINKING = "linking"
+    AWAITING_LINK_REVIEW = "awaiting_link_review"
+    UNLINKED = "unlinked"
+    INVESTIGATING = "investigating"
+    DRAFTING = "drafting"
+    AWAITING_APPROVAL = "awaiting_approval"
+    AWAITING_SENIOR_APPROVAL = "awaiting_senior_approval"
+    EXECUTING = "executing"
+    MANUAL_HANDLING = "manual_handling"
+    RESOLVED = "resolved"
+    CLOSED = "closed"
+
+
+class DiagnosisLabel(StrEnum):
+    """Failure types the investigator and the rule baseline can assign.
+
+    The first four may apply together; ``no_fault`` is exclusive.
+    """
+
+    STUCK = "stuck"
+    REVERSED = "reversed"
+    CREDITED_LATE = "credited_late"
+    DUPLICATE = "duplicate"
+    NO_FAULT = "no_fault"
