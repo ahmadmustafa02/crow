@@ -1,0 +1,32 @@
+# Crow
+
+A trust and control layer for payment complaint investigation at EMIs, fintechs and banks.
+
+Crow is a self-hosted service. It ingests payment events from a wallet ledger, the 1LINK
+switch and Raast, correlates them into one timeline per payment, links customer complaints
+to those payments, and runs a governed AI investigation whose drafted replies are never sent
+without an explicit, audited human approval.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA |
+| `simulator/` | Multi-rail payment simulator with ground-truth labels (planned) |
+| `console/` | React and TypeScript operations console (planned) |
+| `infra/` | Docker Compose, reverse proxy and deployment configuration (planned) |
+
+## Development
+
+Each component documents its own setup. Start with [`backend/README.md`](backend/README.md).
+
+## Contributing
+
+- `main` is protected. Work on a short-lived branch named `<type>/<module>-<topic>`,
+  for example `feat/m3-correlation-scoring`, and open a pull request.
+- Every pull request needs one approving review from a teammate and a green CI run.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/):
+  `feat(correlation): score candidate timelines by agreeing signals`.
+  Keep commits focused; squash fix-up commits before merging.
+- Any change to a shared contract (event schema, domain models, API paths, `audit.write`,
+  `control.check`, `sla.deadline`, the LLM provider interface) needs approval from its owner.
