@@ -53,4 +53,5 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/domain` | Enumerations and value types shared across modules |
 | `app/models` | SQLAlchemy ORM models (the database contract) |
 | `app/schemas` | Pydantic models (the API and inter-module contract) |
+| `app/audit` | Hash-chained audit log; `audit.write()` records every state change |
 | `migrations/` | Alembic migrations |
