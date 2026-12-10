@@ -50,6 +50,9 @@ ignore = [
 [tool.ruff.lint.isort]
 known-first-party = ["app", "tests"]
 
+[tool.ruff.lint.pep8-naming]
+classmethod-decorators = ["sqlalchemy.orm.declared_attr", "sqlalchemy.orm.declared_attr.directive"]
+
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
 

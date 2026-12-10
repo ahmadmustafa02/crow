@@ -8,8 +8,25 @@ FastAPI service, agent worker and domain modules. Python 3.12, managed with
 ```sh
 uv sync
 cp .env.example .env          # then point CROW_DATABASE_URL at a PostgreSQL 16 database
+uv run alembic upgrade head
 uv run uvicorn app.main:create_app --factory --reload
 ```
+
+On Windows keep `--reload`: without it uvicorn uses the Proactor event loop, which
+psycopg's async driver does not support. Containers run on Linux and are unaffected.
+
+## Migrations
+
+Change the models in `app/models`, then generate and review a migration:
+
+```sh
+uv run alembic revision --autogenerate -m "add dispute filings"
+uv run alembic upgrade head
+uv run alembic check        # fails if the models and migrations have drifted
+```
+
+Autogenerate does not see triggers, functions or data changes; write those by hand.
+Never edit a migration that has been merged to `main`; add a new one.
 
 ## Checks
 
@@ -22,6 +39,10 @@ uv run mypy
 uv run pytest
 ```
 
+Tests under `tests/integration` need a disposable PostgreSQL database and are skipped
+unless `CROW_TEST_DATABASE_URL` is set, for example
+`postgresql+psycopg://crow:crow@localhost:5432/crow_test`.
+
 ## Layout
 
 | Package | Responsibility |
@@ -29,3 +50,7 @@ uv run pytest
 | `app/api` | HTTP routers |
 | `app/core` | Settings and cross-cutting utilities |
 | `app/db` | Declarative base, engine and session handling |
+| `app/domain` | Enumerations and value types shared across modules |
+| `app/models` | SQLAlchemy ORM models (the database contract) |
+| `app/schemas` | Pydantic models (the API and inter-module contract) |
+| `migrations/` | Alembic migrations |
