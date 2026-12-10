@@ -1,0 +1,33 @@
+"""Application settings, read from the environment (prefix ``CROW_``) or a local ``.env``."""
+
+from enum import StrEnum
+from functools import lru_cache
+
+from pydantic import PostgresDsn
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Environment(StrEnum):
+    DEVELOPMENT = "development"
+    TEST = "test"
+    PRODUCTION = "production"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="CROW_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    environment: Environment = Environment.DEVELOPMENT
+    database_url: PostgresDsn
+    database_echo: bool = False
+    database_pool_size: int = 10
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the process-wide settings, loaded once on first use."""
+    return Settings()
