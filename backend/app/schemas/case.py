@@ -1,16 +1,12 @@
 """Cases: the unit of work an officer handles, opened for one or more complaints."""
 
-from decimal import Decimal
-from typing import Annotated
 from uuid import UUID
 
 from pydantic import Field, computed_field
 
 from app.domain.enums import CaseStatus, SlaCategory
-from app.domain.types import UtcDatetime
+from app.domain.types import Score, UtcDatetime
 from app.schemas.base import ReadModel
-
-LinkScore = Annotated[Decimal, Field(ge=0, le=1, max_digits=3, decimal_places=2)]
 
 
 def format_case_reference(number: int) -> str:
@@ -26,7 +22,7 @@ class Case(ReadModel):
     received_at: UtcDatetime
     deadline_at: UtcDatetime | None
     payment_id: UUID | None
-    link_score: LinkScore | None
+    link_score: Score | None
     closed_at: UtcDatetime | None
     created_at: UtcDatetime
     updated_at: UtcDatetime

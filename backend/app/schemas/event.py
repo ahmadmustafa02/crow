@@ -10,13 +10,21 @@ from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
-from app.domain.enums import EventType, Rail, SourceSystem
+from app.domain.enums import (
+    CorrelationOutcome,
+    CorrelationSignal,
+    EventType,
+    PaymentState,
+    Rail,
+    SourceSystem,
+)
 from app.domain.types import (
     AccountId,
     Amount,
     EndToEndId,
     InstitutionCode,
     Rrn,
+    Score,
     Sha256Hex,
     Stan,
     UtcDatetime,
@@ -52,7 +60,12 @@ class _EventFields(InputModel):
     beneficiary_institution: InstitutionCode | None = None
     rrn: Rrn | None = None
     stan: Stan | None = None
-    end_to_end_id: EndToEndId | None = None
+    end_to_end_id: EndToEndId | None = Field(
+        default=None,
+        description="Raast end-to-end ID, or the ledger's own transaction ID for a wallet "
+        "transfer. Without any reference, an event that arrives after the matching window "
+        "(a late credit, a reversal) cannot be matched to its payment.",
+    )
     response_code: str | None = Field(
         default=None,
         max_length=8,
@@ -78,3 +91,21 @@ class Event(_EventFields, ReadModel):
     payment_id: UUID | None
     ingested_at: UtcDatetime
     raw_payload_sha256: Sha256Hex
+    correlation_outcome: CorrelationOutcome
+    correlation_score: Score | None
+    correlation_signals: list[CorrelationSignal]
+
+
+class IngestedEvent(ReadModel):
+    event: Event
+    is_new: bool = Field(
+        description="False when the source had already delivered this event; nothing changed."
+    )
+
+
+class TimelineStep(ReadModel):
+    event: Event
+    state: PaymentState = Field(description="The payment's state after this event.")
+    is_anomaly: bool = Field(
+        description="The event reported an outcome the payment could not move to."
+    )

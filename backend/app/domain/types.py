@@ -27,6 +27,9 @@ UtcDatetime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
 Amount = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)]
 """A positive PKR amount with at most two decimal places."""
 
+Score = Annotated[Decimal, Field(ge=0, le=1, max_digits=3, decimal_places=2)]
+"""A match score between 0 and 1, as used by correlation and complaint linking."""
+
 Rrn = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9]{12}$")]
 """Retrieval Reference Number: 12 alphanumeric characters (ISO 8583 field 37)."""
 

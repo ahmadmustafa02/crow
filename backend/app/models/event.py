@@ -12,11 +12,17 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 from app.db.columns import enum_column, utc_timestamp
-from app.domain.enums import EventType, Rail, SourceSystem
+from app.domain.enums import (
+    CorrelationOutcome,
+    EventType,
+    Rail,
+    SourceSystem,
+)
 
 
 class Event(Base):
@@ -44,6 +50,11 @@ class Event(Base):
     raw_payload: Mapped[str] = mapped_column(Text, deferred=True)
     raw_payload_sha256: Mapped[str] = mapped_column(String(64))
     payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payments.id"))
+    correlation_outcome: Mapped[CorrelationOutcome] = mapped_column(
+        enum_column(CorrelationOutcome, "correlation_outcome")
+    )
+    correlation_score: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
+    correlation_signals: Mapped[list[str]] = mapped_column(ARRAY(String(16)), default=list)
 
     __table_args__ = (
         # Idempotent ingest: a redelivered source record maps to the existing row.
@@ -53,6 +64,10 @@ class Event(Base):
         CheckConstraint(
             "raw_payload_sha256 = encode(sha256(convert_to(raw_payload, 'UTF8')), 'hex')",
             name="raw_payload_sha256_matches",
+        ),
+        CheckConstraint(
+            "(correlation_outcome = 'in_review') = (payment_id IS NULL)",
+            name="payment_unless_in_review",
         ),
         Index(None, "payment_id", "occurred_at"),
         Index(None, "rrn"),

@@ -71,6 +71,24 @@ _TERMINAL_PAYMENT_STATES = frozenset(
 )
 
 
+class CorrelationOutcome(StrEnum):
+    """What correlation did with an event."""
+
+    NEW_TIMELINE = "new_timeline"
+    ATTACHED = "attached"
+    IN_REVIEW = "in_review"
+    """Plausibly part of a known payment, but a person has to confirm it."""
+
+
+class CorrelationSignal(StrEnum):
+    """A field on which an event and a payment can agree."""
+
+    REFERENCE = "reference"
+    AMOUNT = "amount"
+    ACCOUNT = "account"
+    TIME_WINDOW = "time_window"
+
+
 class ComplaintChannel(StrEnum):
     WHATSAPP = "whatsapp"
     IN_APP = "in_app"

@@ -2,8 +2,8 @@
 
 from app.schemas.case import Case, format_case_reference
 from app.schemas.complaint import Complaint, ComplaintIn
-from app.schemas.event import Event, EventIn
-from app.schemas.payment import Payment
+from app.schemas.event import Event, EventIn, IngestedEvent, TimelineStep
+from app.schemas.payment import Payment, PaymentTimeline
 
 __all__ = [
     "Case",
@@ -11,6 +11,9 @@ __all__ = [
     "ComplaintIn",
     "Event",
     "EventIn",
+    "IngestedEvent",
     "Payment",
+    "PaymentTimeline",
+    "TimelineStep",
     "format_case_reference",
 ]

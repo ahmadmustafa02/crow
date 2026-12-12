@@ -3,9 +3,12 @@
 from typing import Literal
 from uuid import UUID
 
+from pydantic import Field
+
 from app.domain.enums import PaymentState, Rail
 from app.domain.types import AccountId, Amount, EndToEndId, InstitutionCode, Rrn, Stan, UtcDatetime
 from app.schemas.base import ReadModel
+from app.schemas.event import TimelineStep
 
 
 class Payment(ReadModel):
@@ -24,7 +27,14 @@ class Payment(ReadModel):
     is_stuck: bool
     is_duplicate: bool
     has_amount_mismatch: bool
+    has_anomaly: bool
+    outcome_due_at: UtcDatetime | None
     first_event_at: UtcDatetime
     last_event_at: UtcDatetime
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class PaymentTimeline(ReadModel):
+    payment: Payment
+    steps: list[TimelineStep] = Field(description="Every event, ordered by source time.")
