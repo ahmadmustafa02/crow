@@ -88,3 +88,9 @@ def test_invalid_field_is_rejected(field: str, value: str) -> None:
 def test_unknown_field_is_rejected() -> None:
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         EventIn.model_validate(_payload(customer_name="A. Khan"))
+
+
+@pytest.mark.parametrize("field", ["source_event_id", "raw_payload"])
+def test_nul_character_is_rejected(field: str) -> None:
+    with pytest.raises(ValidationError, match="NUL"):
+        EventIn.model_validate(_payload(**{field: "a\0b"}))
