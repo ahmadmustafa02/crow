@@ -2,18 +2,20 @@ import asyncio
 from decimal import Decimal
 from itertools import permutations
 from typing import Any
+from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from app import audit
-from app.correlation.ingest import ingest
+from app.cases.intake import register
+from app.correlation.ingest import _find_candidates, ingest
 from app.domain.enums import CorrelationOutcome, EventType, PaymentState, SourceSystem
 from app.models import AuditEntry, Event, Payment
 from app.schemas import EventIn
-from tests.factories import event_in
+from tests.factories import complaint_in, event_in, payment
 
 pytestmark = pytest.mark.integration
 
@@ -188,4 +190,28 @@ async def test_events_of_one_sender_are_serialised(migrated_database: str) -> No
             assert result.event.correlation_outcome is CorrelationOutcome.NEW_TIMELINE
             await second.rollback()
     finally:
+        await engine.dispose()
+
+
+async def test_complaint_can_link_to_a_payment_that_is_receiving_an_event(
+    migrated_database: str,
+) -> None:
+    # Waiting here is what would let the two deadlock.
+    engine = create_async_engine(migrated_database)
+    payment_id = uuid4()
+    try:
+        async with AsyncSession(engine) as setup, setup.begin():
+            setup.add(payment(id=payment_id))
+        async with AsyncSession(engine) as first, AsyncSession(engine) as second:
+            [candidate] = await _find_candidates(first, event_in(FORWARDED, 1))
+            assert candidate.payment.id == payment_id
+
+            registered = await asyncio.wait_for(register(second, complaint_in()), timeout=5)
+
+            assert registered.case.payment_id == payment_id
+            await second.rollback()
+            await first.rollback()
+    finally:
+        async with AsyncSession(engine) as cleanup, cleanup.begin():
+            await cleanup.execute(delete(Payment).where(Payment.id == payment_id))
         await engine.dispose()

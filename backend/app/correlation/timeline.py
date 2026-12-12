@@ -78,7 +78,7 @@ async def refresh_duplicates(session: AsyncSession, payment: Payment) -> None:
                 Payment.last_event_at >= payment.first_event_at - reach,
             )
             .order_by(Payment.id)
-            .with_for_update()
+            .with_for_update(key_share=True)
             .execution_options(populate_existing=True)
         )
     )

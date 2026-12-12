@@ -26,7 +26,7 @@ async def flag_stuck(session: AsyncSession, now: datetime, limit: int = _BATCH_S
             .limit(limit)
             # A locked payment is receiving an event right now, or another process is
             # flagging it. Either way the next sweep sees the result.
-            .with_for_update(skip_locked=True)
+            .with_for_update(skip_locked=True, key_share=True)
         )
     )
     for payment in payments:

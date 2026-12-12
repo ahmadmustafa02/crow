@@ -105,7 +105,7 @@ async def _find_open_case(session: AsyncSession, complaint: Complaint) -> Case |
                 Case.status.not_in([CaseStatus.RESOLVED, CaseStatus.CLOSED]),
             )
             .order_by(Complaint.received_at.desc(), Complaint.id)
-            .with_for_update(of=Case)
+            .with_for_update(of=Case, key_share=True)
         )
     ).all()
     if not rows:

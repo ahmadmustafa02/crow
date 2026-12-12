@@ -1,4 +1,10 @@
-"""Transaction-scoped advisory locks keyed by strings."""
+"""Transaction-scoped advisory locks keyed by strings.
+
+Row locks need care too: always pass ``key_share=True`` to ``with_for_update()``. Inserting
+a row that references another takes a share lock on the referenced row, which a plain
+``FOR UPDATE`` blocks. Linking a complaint to a payment could then deadlock with an event
+being added to that payment. ``FOR NO KEY UPDATE`` still excludes every other writer.
+"""
 
 import hashlib
 from collections.abc import Iterable

@@ -104,7 +104,9 @@ async def retry_unlinked(sessionmaker: async_sessionmaker[AsyncSession]) -> None
 
 async def _retry(session: AsyncSession, case_id: UUID, is_waiting: ColumnElement[bool]) -> None:
     case = await session.scalar(
-        select(Case).where(Case.id == case_id, is_waiting).with_for_update(skip_locked=True)
+        select(Case)
+        .where(Case.id == case_id, is_waiting)
+        .with_for_update(skip_locked=True, key_share=True)
     )
     if case is not None:
         await link_case(session, case)

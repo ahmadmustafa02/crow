@@ -145,7 +145,7 @@ async def _find_candidates(session: AsyncSession, event: EventIn) -> list[Candid
             .order_by(Payment.id)
             # The stuck sweep updates payments too; hold the rows so neither overwrites
             # the other, and reload them in case it ran since they were last read.
-            .with_for_update()
+            .with_for_update(key_share=True)
             .execution_options(populate_existing=True)
         )
     )
