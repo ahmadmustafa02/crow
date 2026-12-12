@@ -174,6 +174,8 @@ def _new_payment(event: EventIn) -> Payment:
 
 def _lock_keys(event: EventIn) -> list[str]:
     references = (("rrn", event.rrn), ("end_to_end_id", event.end_to_end_id))
-    return [f"sender:{event.sender_account}"] + [
-        f"{name}:{value}" for name, value in references if value is not None
+    return [
+        f"event:{event.source_system}:{event.source_event_id}",
+        f"sender:{event.sender_account}",
+        *(f"{name}:{value}" for name, value in references if value is not None),
     ]

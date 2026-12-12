@@ -49,10 +49,11 @@ class EventType(StrEnum):
 class PaymentState(StrEnum):
     """Lifecycle state of a correlated payment.
 
-    Allowed transitions: ``sent -> in_transit``, ``sent -> credited`` (wallet rail only),
-    ``in_transit -> credited | failed | reversed`` and ``failed -> reversed``. Any other
-    transition is held as an anomaly rather than applied. Conditions that can hold in
-    any state (stuck, duplicate, amount mismatch) are flags on the payment, not states.
+    Allowed transitions: ``sent -> in_transit``, ``in_transit -> credited | failed |
+    reversed`` and ``failed -> reversed``. Wallet transfers have no switch leg, so they may
+    also go straight from ``sent`` to any outcome. Any other transition is held as an
+    anomaly rather than applied. Conditions that can hold in any state (stuck, duplicate,
+    amount mismatch) are flags on the payment, not states.
     """
 
     SENT = "sent"
