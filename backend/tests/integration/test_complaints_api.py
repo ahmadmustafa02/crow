@@ -95,6 +95,15 @@ async def test_repeat_complaint_joins_the_open_case(session: AsyncSession) -> No
     assert await _actions(session) == ["case.created", "case.unlinked", "complaint.attached"]
 
 
+async def test_case_is_received_when_its_earliest_complaint_was(session: AsyncSession) -> None:
+    first = await register(session, complaint_in(received_at=START + timedelta(days=2)))
+
+    await register(session, complaint_in(received_at=START + timedelta(days=1)))
+    await register(session, complaint_in(received_at=START + timedelta(days=3)))
+
+    assert first.case.received_at == START + timedelta(days=1)
+
+
 @pytest.mark.parametrize(
     "difference",
     [

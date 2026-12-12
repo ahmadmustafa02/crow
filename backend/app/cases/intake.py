@@ -54,6 +54,9 @@ async def register(session: AsyncSession, complaint_in: ComplaintIn) -> Register
         )
         session.add(case)
         await session.flush()
+    else:
+        # Complaints can arrive out of order, and the SLA runs from the earliest one.
+        case.received_at = min(case.received_at, complaint_in.received_at)
 
     complaint.case_id = case.id
     session.add(complaint)
