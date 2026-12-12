@@ -11,9 +11,10 @@ from functools import partial
 
 from fastapi import FastAPI
 
-from app.api import audit, events, health, payments
+from app.api import audit, cases, complaints, events, health, payments
 from app.core.background import run_every
 from app.core.config import Settings, get_settings
+from app.correlation.linking import retry_unlinked
 from app.correlation.sweep import sweep_stuck
 from app.db.session import create_engine, create_sessionmaker
 
@@ -25,18 +26,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(settings)
         app.state.sessionmaker = sessionmaker = create_sessionmaker(engine)
-        stuck_sweep = asyncio.create_task(
-            run_every(
-                settings.stuck_sweep_interval_seconds,
-                partial(sweep_stuck, sessionmaker),
-                name="stuck-payment sweep",
+        background = [
+            asyncio.create_task(run_every(interval, partial(job, sessionmaker), name=name))
+            for name, job, interval in (
+                ("stuck-payment sweep", sweep_stuck, settings.stuck_sweep_interval_seconds),
+                ("complaint link retry", retry_unlinked, settings.link_retry_interval_seconds),
             )
-        )
+        ]
         try:
             yield
         finally:
-            stuck_sweep.cancel()
-            await asyncio.gather(stuck_sweep, return_exceptions=True)
+            for task in background:
+                task.cancel()
+            await asyncio.gather(*background, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
@@ -44,4 +46,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audit.router)
     app.include_router(events.router)
     app.include_router(payments.router)
+    app.include_router(complaints.router)
+    app.include_router(cases.router)
     return app

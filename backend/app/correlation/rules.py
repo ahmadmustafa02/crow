@@ -3,7 +3,7 @@
 Comments name the business rule in the requirements specification each value is from.
 """
 
-from datetime import timedelta
+from datetime import timedelta, timezone
 from decimal import Decimal
 
 from app.domain.enums import Rail
@@ -34,6 +34,19 @@ LINK_MARGIN = Decimal("0.10")
 
 # BR-55: a complaint is only matched to payments from this long before it was received.
 LINK_LOOKBACK = timedelta(days=7)
+
+# BR-55: how far off a time of day stated by the customer may be.
+LINK_TIME_TOLERANCE = timedelta(hours=2)
+
+# BR-18: how long an unlinked case keeps looking for its payment.
+LINK_RETRY_PERIOD = timedelta(hours=24)
+
+# BR-19: a repeat complaint about a payment this close to an open case's joins that case.
+REPEAT_COMPLAINT_WINDOW = timedelta(days=7)
+
+# Customers state days in local time. Pakistan has one zone and no daylight saving, so a
+# fixed offset is exact and needs no time zone database.
+PAKISTAN_TIME = timezone(timedelta(hours=5), "PKT")
 
 # References are reused eventually, so an equal one only counts within these periods.
 REFERENCE_LIFETIME = timedelta(days=30)

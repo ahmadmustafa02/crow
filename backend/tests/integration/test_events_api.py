@@ -55,7 +55,7 @@ async def test_stuck_transfer_becomes_one_timeline(client: AsyncClient) -> None:
     timeline = (await client.get(f"/payments/{stored[0]['payment_id']}/timeline")).json()
     assert [step["state"] for step in timeline["steps"]] == ["sent", "in_transit", "in_transit"]
     assert timeline["payment"]["rrn"] == "634412345678"
-    assert timeline["payment"]["outcome_due_at"] == "2026-12-10T09:30:06Z"
+    assert timeline["payment"]["outcome_due_at"] == "2026-11-10T09:30:06Z"
 
 
 async def test_redelivered_event_changes_nothing(

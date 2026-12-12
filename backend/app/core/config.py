@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     database_echo: bool = False
     database_pool_size: int = 10
     stuck_sweep_interval_seconds: float = Field(default=30, gt=0)
+    link_retry_interval_seconds: float = Field(default=60, gt=0)
 
 
 @lru_cache

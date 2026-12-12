@@ -89,6 +89,16 @@ class CorrelationSignal(StrEnum):
     TIME_WINDOW = "time_window"
 
 
+class LinkSignal(StrEnum):
+    """A detail on which a complaint and a payment can agree."""
+
+    AMOUNT = "amount"
+    ACCOUNT = "account"
+    TIME = "time"
+    INSTITUTION = "institution"
+    REFERENCE = "reference"
+
+
 class ComplaintChannel(StrEnum):
     WHATSAPP = "whatsapp"
     IN_APP = "in_app"

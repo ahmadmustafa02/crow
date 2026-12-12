@@ -4,9 +4,10 @@ from uuid import UUID
 
 from pydantic import Field, computed_field
 
-from app.domain.enums import CaseStatus, SlaCategory
+from app.domain.enums import CaseStatus, LinkSignal, SlaCategory
 from app.domain.types import Score, UtcDatetime
 from app.schemas.base import ReadModel
+from app.schemas.complaint import Complaint
 
 
 def format_case_reference(number: int) -> str:
@@ -31,3 +32,24 @@ class Case(ReadModel):
     @property
     def reference(self) -> str:
         return format_case_reference(self.number)
+
+
+class LinkCandidate(ReadModel):
+    payment_id: UUID
+    score: Score
+    signals: list[LinkSignal] = Field(description="The details that agreed.")
+
+
+class CaseDetail(Case):
+    complaints: list[Complaint]
+    link_candidates: list[LinkCandidate] = Field(
+        description="Payments the complaints could be about, best first."
+    )
+
+
+class RegisteredComplaint(ReadModel):
+    complaint: Complaint
+    case: Case
+    is_new: bool = Field(
+        description="False when this complaint had already been submitted; nothing changed."
+    )

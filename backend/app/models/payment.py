@@ -45,6 +45,7 @@ class Payment(TimestampMixin, Base):
         Index(None, "stan"),
         Index(None, "sender_account", "first_event_at"),
         Index(None, "end_to_end_id"),
+        Index(None, "first_event_at"),
         # Serves the stuck-payment sweep, which only looks at payments not yet flagged.
         Index(
             "ix_payments_unflagged_outcome_due_at",

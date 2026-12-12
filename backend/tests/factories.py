@@ -7,11 +7,19 @@ from itertools import count
 from typing import Any
 from uuid import uuid4
 
-from app.domain.enums import CorrelationOutcome, EventType, PaymentState, Rail, SourceSystem
-from app.models import Event, Payment
-from app.schemas import EventIn
+from app.domain.enums import (
+    ComplaintChannel,
+    CorrelationOutcome,
+    EventType,
+    PaymentState,
+    Rail,
+    SlaCategory,
+    SourceSystem,
+)
+from app.models import Complaint, Event, Payment
+from app.schemas import ComplaintIn, EventIn
 
-START = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+START = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
 SENDER = "03001234567"
 BENEFICIARY = "PK36HABB0000001123456702"
 
@@ -68,3 +76,25 @@ def payment(**overrides: Any) -> Payment:
         "last_event_at": START,
     }
     return Payment(**(fields | overrides))
+
+
+def complaint_in(**overrides: Any) -> ComplaintIn:
+    """A complaint, made a day later, that states every detail of the default transfer."""
+    fields: dict[str, Any] = {
+        "customer_reference": "CUS-208817",
+        "channel": ComplaintChannel.IN_APP,
+        "received_at": START + timedelta(days=1),
+        "sla_category": SlaCategory.CATEGORY_A,
+        "text": "I sent Rs 45,000 to my brother and it never arrived.",
+        "amount": Decimal("45000.00"),
+        "transaction_at": START,
+        "sender_account": SENDER,
+        "beneficiary_account": BENEFICIARY,
+        "counterparty_institution": "HBL",
+    }
+    return ComplaintIn(**(fields | overrides))
+
+
+def complaint(**overrides: Any) -> Complaint:
+    """An unsaved complaint, for tests that need no database."""
+    return Complaint(**complaint_in(**overrides).model_dump())

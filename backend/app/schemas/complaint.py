@@ -1,9 +1,10 @@
 """Customer complaints as received from the institution's intake systems."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from typing import Self
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.domain.enums import ComplaintChannel, SlaCategory
 from app.domain.types import AccountId, Amount, InstitutionCode, UtcDatetime
@@ -30,7 +31,12 @@ class _ComplaintFields(InputModel):
     # Details the customer may state. Any of them can be missing; linking scores only
     # the ones present.
     amount: Amount | None = None
-    transaction_at: UtcDatetime | None = None
+    transaction_at: UtcDatetime | None = Field(
+        default=None, description="Set when the customer states a time, not only a day."
+    )
+    transaction_date: date | None = Field(
+        default=None, description="Set when the customer states only the day (Pakistan time)."
+    )
     sender_account: AccountId | None = None
     beneficiary_account: AccountId | None = None
     counterparty_institution: InstitutionCode | None = None
@@ -48,6 +54,12 @@ class ComplaintIn(_ComplaintFields):
         if value is not None and value > datetime.now(UTC) + MAX_CLOCK_SKEW:
             raise ValueError("must not be in the future")
         return value
+
+    @model_validator(mode="after")
+    def _one_transaction_time(self) -> Self:
+        if self.transaction_at is not None and self.transaction_date is not None:
+            raise ValueError("give transaction_at or transaction_date, not both")
+        return self
 
 
 class Complaint(_ComplaintFields, ReadModel):
