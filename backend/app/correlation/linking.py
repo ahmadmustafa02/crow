@@ -85,14 +85,15 @@ async def link_case(session: AsyncSession, case: Case) -> None:
         )
 
 
-async def retry_unlinked(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
-    """Look again for the payments of recent unlinked cases.
+async def retry_links(sessionmaker: async_sessionmaker[AsyncSession]) -> None:
+    """Look again for the payments of recent cases that have none.
 
     A complaint can arrive before its payment's events do, for example when a source is
-    down or delivers in batches.
+    down or delivers in batches. A case in review is retried too: similar payments may
+    have sent it there before the right one arrived.
     """
     is_waiting = and_(
-        Case.status == CaseStatus.UNLINKED,
+        Case.status.in_(NEEDS_LINK),
         Case.created_at >= datetime.now(UTC) - LINK_RETRY_PERIOD,
     )
     async with sessionmaker() as session:

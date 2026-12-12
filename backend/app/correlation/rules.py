@@ -38,7 +38,7 @@ LINK_LOOKBACK = timedelta(days=7)
 # BR-55: how far off a time of day stated by the customer may be.
 LINK_TIME_TOLERANCE = timedelta(hours=2)
 
-# BR-18: how long an unlinked case keeps looking for its payment.
+# BR-18: how long a case without a payment keeps looking for its payment.
 LINK_RETRY_PERIOD = timedelta(hours=24)
 
 # BR-19: a repeat complaint about a payment this close to an open case's joins that case.

@@ -16,7 +16,7 @@ from app.api import audit, cases, complaints, events, health, payments
 from app.api.errors import invalid_request
 from app.core.background import run_every
 from app.core.config import Settings, get_settings
-from app.correlation.linking import retry_unlinked
+from app.correlation.linking import retry_links
 from app.correlation.sweep import sweep_stuck
 from app.db.session import create_engine, create_sessionmaker
 
@@ -32,7 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             asyncio.create_task(run_every(interval, partial(job, sessionmaker), name=name))
             for name, job, interval in (
                 ("stuck-payment sweep", sweep_stuck, settings.stuck_sweep_interval_seconds),
-                ("complaint link retry", retry_unlinked, settings.link_retry_interval_seconds),
+                ("complaint link retry", retry_links, settings.link_retry_interval_seconds),
             )
         ]
         try:

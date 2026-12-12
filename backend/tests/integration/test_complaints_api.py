@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.cases.intake import register
 from app.correlation.ingest import ingest
-from app.correlation.linking import retry_unlinked
+from app.correlation.linking import retry_links
 from app.domain.enums import CaseStatus, EventType
 from app.models import AuditEntry, Case, Complaint
 from app.schemas import ComplaintIn
@@ -210,15 +210,35 @@ async def test_unlinked_case_links_once_its_payment_arrives(session: AsyncSessio
         await session.connection(), join_transaction_mode="create_savepoint"
     )
 
-    await retry_unlinked(sessionmaker)
+    await retry_links(sessionmaker)
     assert await _status(session, case) is CaseStatus.UNLINKED
 
     await ingest(session, [event_in(EventType.DEBITED)])
     await session.commit()
-    await retry_unlinked(sessionmaker)
+    await retry_links(sessionmaker)
     assert await _status(session, case) is CaseStatus.INVESTIGATING
     assert case.payment_id is not None
     assert await _actions(session) == ["case.created", "case.unlinked", "case.linked"]
+
+
+async def test_case_in_review_links_once_its_payment_arrives(session: AsyncSession) -> None:
+    # Same sender, amount and time as the complaint, but another beneficiary.
+    other: dict[str, Any] = {
+        "beneficiary_account": "PK36HABB0000009999999999",
+        "rrn": "999999999999",
+    }
+    await ingest(session, [event_in(EventType.DEBITED, **other)])
+    case = (await register(session, complaint_in())).case
+    assert case.status is CaseStatus.AWAITING_LINK_REVIEW
+
+    [right] = await ingest(session, [event_in(EventType.DEBITED, 5)])
+    await session.commit()
+    await retry_links(
+        async_sessionmaker(await session.connection(), join_transaction_mode="create_savepoint")
+    )
+
+    assert await _status(session, case) is CaseStatus.INVESTIGATING
+    assert case.payment_id == right.event.payment_id
 
 
 async def test_unknown_case_is_not_found(client: AsyncClient) -> None:
