@@ -55,5 +55,6 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/schemas` | Pydantic models (the API and inter-module contract) |
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
+| `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
 | `app/audit` | Hash-chained audit log; `audit.write()` records every state change |
 | `migrations/` | Alembic migrations |

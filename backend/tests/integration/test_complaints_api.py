@@ -214,3 +214,21 @@ async def test_unlinked_case_links_once_its_payment_arrives(session: AsyncSessio
 
 async def test_unknown_case_is_not_found(client: AsyncClient) -> None:
     assert (await client.get(f"/cases/{uuid4()}")).status_code == 404
+
+
+async def test_baseline_labels_the_linked_payment(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    await ingest(session, [event_in(EventType.DEBITED, 0), event_in(EventType.FORWARDED, 1)])
+    case = (await register(session, complaint_in())).case
+
+    response = await client.get(f"/cases/{case.id}/baseline")
+
+    assert response.status_code == 200
+    assert response.json()["label"] == "stuck"
+
+
+async def test_unlinked_case_has_no_baseline(client: AsyncClient, session: AsyncSession) -> None:
+    case = (await register(session, complaint_in())).case
+
+    assert (await client.get(f"/cases/{case.id}/baseline")).status_code == 409
