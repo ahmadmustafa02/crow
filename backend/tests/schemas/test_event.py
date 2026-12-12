@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -94,3 +94,16 @@ def test_unknown_field_is_rejected() -> None:
 def test_nul_character_is_rejected(field: str) -> None:
     with pytest.raises(ValidationError, match="NUL"):
         EventIn.model_validate(_payload(**{field: "a\0b"}))
+
+
+def test_event_must_not_be_in_the_future() -> None:
+    future = datetime.now(UTC) + timedelta(hours=5)
+
+    with pytest.raises(ValidationError, match="must not be in the future"):
+        EventIn.model_validate(_payload(occurred_at=future.isoformat()))
+
+
+@pytest.mark.parametrize("value", ["0001-01-01T00:00:00+05:00", "9999-12-31T23:59:59-05:00"])
+def test_year_out_of_range_is_rejected(value: str) -> None:
+    with pytest.raises(ValidationError, match="year must be between"):
+        EventIn.model_validate(_payload(occurred_at=value))

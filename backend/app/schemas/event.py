@@ -8,7 +8,7 @@ field is never filled with a guessed value.
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, StringConstraints
+from pydantic import Field, StringConstraints, field_validator
 
 from app.domain.enums import (
     CorrelationOutcome,
@@ -29,7 +29,7 @@ from app.domain.types import (
     Stan,
     UtcDatetime,
 )
-from app.schemas.base import InputModel, ReadModel
+from app.schemas.base import InputModel, ReadModel, reject_future
 
 MAX_RAW_PAYLOAD_CHARS = 65_536
 
@@ -82,6 +82,9 @@ class EventIn(_EventFields):
         description="The source record exactly as received (JSON, ISO 8583 rendering, CSV "
         "row, ...). Stored unmodified with its SHA-256 digest.",
     )
+
+    # Usually local time sent as UTC, which would shift the whole timeline.
+    _not_in_future = field_validator("occurred_at")(reject_future)
 
 
 class Event(_EventFields, ReadModel):

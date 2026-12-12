@@ -1,4 +1,15 @@
+from datetime import UTC, datetime, timedelta
+
 from pydantic import BaseModel, ConfigDict, field_validator
+
+# Tolerates small clock differences between the submitting system and Crow.
+MAX_CLOCK_SKEW = timedelta(minutes=5)
+
+
+def reject_future(value: datetime | None) -> datetime | None:
+    if value is not None and value > datetime.now(UTC) + MAX_CLOCK_SKEW:
+        raise ValueError("must not be in the future")
+    return value
 
 
 class InputModel(BaseModel):

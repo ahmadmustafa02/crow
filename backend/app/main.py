@@ -10,8 +10,10 @@ from contextlib import asynccontextmanager
 from functools import partial
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
 from app.api import audit, cases, complaints, events, health, payments
+from app.api.errors import invalid_request
 from app.core.background import run_every
 from app.core.config import Settings, get_settings
 from app.correlation.linking import retry_unlinked
@@ -42,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await engine.dispose()
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
+    app.exception_handler(RequestValidationError)(invalid_request)
     app.include_router(health.router)
     app.include_router(audit.router)
     app.include_router(events.router)

@@ -1,6 +1,6 @@
 """Customer complaints as received from the institution's intake systems."""
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 from typing import Self
 from uuid import UUID
 
@@ -8,10 +8,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.domain.enums import ComplaintChannel, SlaCategory
 from app.domain.types import AccountId, Amount, InstitutionCode, UtcDatetime
-from app.schemas.base import InputModel, ReadModel
-
-# Tolerates small clock differences between the intake system and Crow.
-MAX_CLOCK_SKEW = timedelta(minutes=5)
+from app.schemas.base import InputModel, ReadModel, reject_future
 
 
 class _ComplaintFields(InputModel):
@@ -48,12 +45,7 @@ class _ComplaintFields(InputModel):
 
 
 class ComplaintIn(_ComplaintFields):
-    @field_validator("received_at", "transaction_at")
-    @classmethod
-    def _not_in_future(cls, value: datetime | None) -> datetime | None:
-        if value is not None and value > datetime.now(UTC) + MAX_CLOCK_SKEW:
-            raise ValueError("must not be in the future")
-        return value
+    _not_in_future = field_validator("received_at", "transaction_at")(reject_future)
 
     @model_validator(mode="after")
     def _one_transaction_time(self) -> Self:

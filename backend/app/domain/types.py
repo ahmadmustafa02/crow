@@ -10,8 +10,14 @@ from typing import Annotated
 
 from pydantic import AfterValidator, AwareDatetime, BeforeValidator, Field, StringConstraints
 
+_EARLIEST_YEAR = 2000
+_LATEST_YEAR = 2099
+
 
 def _to_utc(value: datetime) -> datetime:
+    # Years near the limits of ``datetime`` overflow as soon as anything is added to them.
+    if not _EARLIEST_YEAR <= value.year <= _LATEST_YEAR:
+        raise ValueError(f"year must be between {_EARLIEST_YEAR} and {_LATEST_YEAR}")
     return value.astimezone(UTC)
 
 
@@ -22,7 +28,8 @@ def _normalise_identifier(value: object) -> object:
 
 
 UtcDatetime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
-"""A timezone-aware datetime, normalised to UTC. Naive datetimes are rejected."""
+"""A timezone-aware datetime, normalised to UTC. Naive datetimes are rejected,
+and so are years outside 2000 to 2099."""
 
 Amount = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=2)]
 """A positive PKR amount with at most two decimal places."""
