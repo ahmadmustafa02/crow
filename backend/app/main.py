@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import health
+from app.api import audit, health
 from app.core.config import Settings, get_settings
 from app.db.session import create_engine, create_sessionmaker
 
@@ -28,4 +28,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
     app.include_router(health.router)
+    app.include_router(audit.router)
     return app

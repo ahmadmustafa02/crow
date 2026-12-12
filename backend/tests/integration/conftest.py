@@ -11,9 +11,12 @@ from collections.abc import AsyncIterator, Iterator
 import pytest
 from alembic import command
 from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
-from app.core.config import get_settings
+from app.core.config import Environment, Settings, get_settings
+from app.db.session import get_session
+from app.main import create_app
 
 TEST_DATABASE_URL_ENV = "CROW_TEST_DATABASE_URL"
 
@@ -52,3 +55,12 @@ async def session(migrated_database: str) -> AsyncIterator[AsyncSession]:
             yield session
         await transaction.rollback()
     await engine.dispose()
+
+
+@pytest.fixture
+async def client(migrated_database: str, session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """An API client whose requests share the test's rolled-back session."""
+    app = create_app(Settings(environment=Environment.TEST, database_url=migrated_database))
+    app.dependency_overrides[get_session] = lambda: session
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
