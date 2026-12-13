@@ -1,0 +1,18 @@
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
+
+export type AccessToken = Schemas["AccessToken"];
+export type User = Schemas["CurrentUser"];
+export type CaseSummary = Schemas["CaseSummary"];
+export type CaseDetail = Schemas["CaseDetail"];
+export type PaymentTimeline = Schemas["PaymentTimeline"];
+export type TimelineStep = Schemas["TimelineStep"];
+export type Baseline = Schemas["BaselineDiagnosis"];
+export type DraftedReply = Schemas["DraftedReply"];
+export type AuditRecord = Schemas["AuditRecord"];
+export type AuditVerification = Schemas["AuditVerification"];
+export type EvidencePack = Schemas["EvidencePack"];
+export type SlaBand = Schemas["SlaBand"];
+export type DiagnosisLabel = Schemas["DiagnosisLabel"];
+export type RejectionReason = Schemas["RejectionReason"];

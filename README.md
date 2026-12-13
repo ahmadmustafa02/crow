@@ -13,12 +13,13 @@ without an explicit, audited human approval.
 | --- | --- |
 | `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA |
 | `simulator/` | Multi-rail payment simulator with ground-truth labels (planned) |
-| `console/` | React and TypeScript operations console (planned) |
+| `console/` | React and TypeScript operations console |
 | `infra/` | Docker Compose, reverse proxy and deployment configuration (planned) |
 
 ## Development
 
-Each component documents its own setup. Start with [`backend/README.md`](backend/README.md).
+Each component documents its own setup. Start with [`backend/README.md`](backend/README.md),
+then [`console/README.md`](console/README.md).
 
 ## Contributing
 

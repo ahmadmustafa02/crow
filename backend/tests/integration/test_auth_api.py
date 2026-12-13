@@ -41,7 +41,9 @@ OPEN = {
 }
 PROTECTED = {
     "GET /audit/verify": VERIFIES,
+    "GET /cases": READS,
     "GET /cases/{case_id}": READS,
+    "GET /cases/{case_id}/summary": READS,
     "GET /cases/{case_id}/audit": READS,
     "GET /cases/{case_id}/baseline": READS,
     "GET /cases/{case_id}/drafts": READS,

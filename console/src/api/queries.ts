@@ -1,0 +1,98 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import { useSession } from "../auth/session";
+import { get, post } from "./client";
+import type {
+  AuditRecord,
+  AuditVerification,
+  Baseline,
+  CaseDetail,
+  CaseSummary,
+  DraftedReply,
+  EvidencePack,
+  PaymentTimeline,
+  RejectionReason,
+} from "./types";
+
+// FR-B10.1 asks for changes within 2 seconds.
+const REFRESH_MS = 2_000;
+
+function useLive<T>(key: readonly string[], path: string, isEnabled = true) {
+  const { isActive } = useSession();
+  return useQuery({
+    queryKey: key,
+    queryFn: () => get<T>(path),
+    enabled: isEnabled,
+    refetchInterval: isActive ? REFRESH_MS : false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export const useCases = (show: "open" | "finished") =>
+  useLive<CaseSummary[]>(["cases", show], `/cases?show=${show}`);
+
+export const useSummary = (caseId: string) =>
+  useLive<CaseSummary>(["case", caseId, "summary"], `/cases/${caseId}/summary`);
+
+export const useCase = (caseId: string) =>
+  useLive<CaseDetail>(["case", caseId, "detail"], `/cases/${caseId}`);
+
+export const useTimeline = (caseId: string, paymentId: string | null | undefined) =>
+  useLive<PaymentTimeline>(
+    ["case", caseId, "timeline", paymentId ?? ""],
+    `/payments/${paymentId}/timeline`,
+    Boolean(paymentId),
+  );
+
+export const useDrafts = (caseId: string) =>
+  useLive<DraftedReply[]>(["case", caseId, "drafts"], `/cases/${caseId}/drafts`);
+
+export const useCaseAudit = (caseId: string) =>
+  useLive<AuditRecord[]>(["case", caseId, "audit"], `/cases/${caseId}/audit`);
+
+export const usePacks = (caseId: string) =>
+  useLive<EvidencePack[]>(["case", caseId, "packs"], `/cases/${caseId}/evidence-packs`);
+
+export const useBaseline = (caseId: string, isLinked: boolean) =>
+  useLive<Baseline>(["case", caseId, "baseline"], `/cases/${caseId}/baseline`, isLinked);
+
+/** Checks every entry, so it runs when asked and not every two seconds. */
+export const useVerification = () =>
+  useQuery({
+    queryKey: ["verification"],
+    queryFn: () => get<AuditVerification>("/audit/verify"),
+    refetchOnWindowFocus: false,
+  });
+
+export type Decision =
+  { kind: "approve" } | { kind: "reject"; reason: RejectionReason; comment: string | null };
+
+/** Decide on exactly the text that was on the screen, which its hash identifies (BR-28). */
+export function useDecide(draft: DraftedReply) {
+  const refresh = useRefreshCase(draft.case_id);
+  return useMutation({
+    mutationFn: ({ kind, ...details }: Decision) =>
+      post<DraftedReply>(`/drafts/${draft.id}/${kind}`, {
+        content_hash: draft.content_hash,
+        ...details,
+      }),
+    onSettled: refresh,
+  });
+}
+
+export function useCreatePack(caseId: string) {
+  const refresh = useRefreshCase(caseId);
+  return useMutation({
+    mutationFn: () => post<EvidencePack>(`/cases/${caseId}/evidence-packs`),
+    onSettled: refresh,
+  });
+}
+
+function useRefreshCase(caseId: string) {
+  const queries = useQueryClient();
+  return () =>
+    Promise.all([
+      queries.invalidateQueries({ queryKey: ["case", caseId] }),
+      queries.invalidateQueries({ queryKey: ["cases"] }),
+    ]);
+}
