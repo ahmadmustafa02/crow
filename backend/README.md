@@ -54,6 +54,23 @@ are. A finding that the records contradict is sent back to the model, and after 
 a proved one the case goes to a person. While the service cannot be reached the rules decide
 again, and it is tried again a minute later. The console shows which of the two made each finding, and the audit log keeps the steps.
 
+## Measuring the investigator
+
+`python -m app.evaluation` runs complaints with known answers through correlation, linking and
+investigation, and prints precision and recall for the agent next to the rule baseline (BR-59).
+It needs an empty, migrated database of its own, and rolls every case back:
+
+```sh
+export CROW_DATABASE_URL=postgresql+psycopg://crow:crow@localhost:5432/crow_eval
+uv run alembic upgrade head
+uv run python -m app.evaluation --cases 500 --seed 1
+```
+
+Without a configured model only the rules are measured. The scenarios are generated until the
+payment simulator exists; `--file` reads its runs instead, one `Scenario` from
+`app/evaluation/scenario.py` as JSON on each line. Change prompts and thresholds on other seeds
+than the ones you report.
+
 ## Signing in
 
 There is no default account. Add one, which asks for a password of at least 12 characters with
@@ -121,6 +138,7 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
+| `app/evaluation` | Scores the investigator and the rule baseline on complaints with known answers |
 | `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
 | `app/board` | Lists cases by urgency, with each one's deadline |
 | `app/evidence` | Exports a case as a PDF with personal details masked |
