@@ -40,8 +40,9 @@ uv run crow-sim run --seed 20261020 --n 5000             # sends to http://local
 uv run crow-sim run --seed 20261020 --n 5000 --dry-run   # only writes the files
 ```
 
-Each run is written to `sim-runs/seed-<seed>/`: `events.jsonl`, `complaints.jsonl` and
-`labels.csv`, the true label of every payment for scoring the investigator. The same seed
+Each run is written to `sim-runs/seed-<seed>/`: `events.jsonl`, `complaints.jsonl`,
+`labels.csv` with the true label of every payment, and `scenarios.jsonl`, one complaint with
+its events and true label per line, which the investigator's evaluation reads with `--file`. The same seed
 always gives the same files, and sending a run twice changes nothing. Payments start on
 20 October 2026 unless `--start` says otherwise; a run may not end in the future.
 
