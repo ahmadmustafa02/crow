@@ -4,10 +4,6 @@
 
 name: crow
 
-x-api-image: &api-image
-  build: ./backend
-  image: crow-api
-  restart: unless-stopped
 
 services:
   postgres:
@@ -39,7 +35,9 @@ services:
       retries: 20
 
   api:
-    <<: *api-image
+    build: ./backend
+    image: crow-api
+    restart: unless-stopped
     environment:
       CROW_ENVIRONMENT: production
       CROW_DATABASE_URL: postgresql+psycopg://crow:${POSTGRES_PASSWORD}@postgres:5432/crow
@@ -56,7 +54,10 @@ services:
 
   # Stand-ins for the wallet ledger, 1LINK and Raast, holding the demo's stuck transfer.
   mocks:
-    <<: *api-image
+    # The API's image, built once by the api service.
+    image: crow-api
+    pull_policy: never
+    restart: unless-stopped
     command: ["uvicorn", "app.mocks.server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/mock/raast/messages')"]
