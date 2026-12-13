@@ -28,6 +28,15 @@ uv run python -m app.mocks.complain    # once the API has polled; prints the new
 Start from an empty database: restarting the mock sources moves the transfer's times, but
 records already stored are never changed.
 
+## Agent runs
+
+Each linked case runs as a LangGraph graph (`app/agents/graph.py`) that stops until a person
+decides on the drafted reply. Its progress is saved in the `agent_runs` schema after every
+step, so a waiting case survives a restart. LangGraph creates those tables itself when the
+service starts; Alembic only creates the schema.
+
+Replies are written by a mock provider that fills templates, and nothing is really sent.
+
 ## Migrations
 
 Change the models in `app/models`, then generate and review a migration:
@@ -71,5 +80,7 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
+| `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
+| `app/approvals` | Records decisions on drafted replies and sends the approved ones |
 | `app/audit` | Hash-chained audit log; `audit.write()` records every state change |
 | `migrations/` | Alembic migrations |
