@@ -56,7 +56,13 @@ _MONO = ParagraphStyle("mono", _SMALL, fontName="Courier", fontSize=6.8, splitLo
 _HEAD = ParagraphStyle("head", _SMALL, fontName="Helvetica-Bold", textColor=_MUTED)
 _TITLE = ParagraphStyle("title", _BODY, fontName="Helvetica-Bold", fontSize=18, leading=23)
 _SECTION = ParagraphStyle(
-    "section", _BODY, fontName="Helvetica-Bold", fontSize=12, leading=16, spaceBefore=12
+    "section",
+    _BODY,
+    fontName="Helvetica-Bold",
+    fontSize=12,
+    leading=16,
+    spaceBefore=12,
+    keepWithNext=1,
 )
 _QUOTE = ParagraphStyle(
     "quote", _BODY, backColor=_SHADE, borderPadding=6, spaceBefore=8, spaceAfter=10,
@@ -175,7 +181,7 @@ def _timeline(record: CaseRecord) -> Iterable[Flowable]:
         ("To", f"{receiver or 'Unknown'}, {receiving_account}"),
         ("RRN / STAN", f"{payment.rrn or '-'} / {payment.stan or '-'}"),
         ("State", _words(payment.state)),
-        ("Flags", ", ".join(flags) or "None"),
+        ("Flags", ", ".join(flags).capitalize() or "None"),
     )
     yield Spacer(1, 6)
     yield _table(
@@ -223,11 +229,14 @@ def _diagnosis(record: CaseRecord) -> Iterable[Flowable]:
 
 
 def _replies(record: CaseRecord) -> Iterable[Flowable]:
-    yield Paragraph("Replies to the customer", _SECTION)
+    heading = Paragraph("Replies to the customer", _SECTION)
     if not record.drafts:
+        yield heading
         yield Paragraph("No reply has been drafted.", _BODY)
     for number, draft in enumerate(record.drafts, start=1):
-        yield KeepTogether(list(_reply(record, number, draft)))
+        # ``keepWithNext`` does not hold a heading to a group, so it joins the first one.
+        before = [heading] if number == 1 else []
+        yield KeepTogether([*before, *_reply(record, number, draft)])
 
 
 def _reply(record: CaseRecord, number: int, draft: DraftedAction) -> Iterable[Flowable]:
@@ -398,15 +407,18 @@ def _is_printable(character: str) -> bool:
     return character >= " " and bool(character.encode("cp1252", errors="ignore"))
 
 
+_NAMES = {
+    "category_a": "Category A",
+    "category_b": "Category B",
+    "onelink": "1LINK",
+    "onelink_ibft": "1LINK IBFT",
+    "sms": "SMS",
+    "whatsapp": "WhatsApp",
+}
+
+
 def _words(value: str) -> str:
-    names = {
-        "onelink": "1LINK",
-        "onelink_ibft": "1LINK IBFT",
-        "raast": "Raast",
-        "whatsapp": "WhatsApp",
-        "sms": "SMS",
-    }
-    return names.get(value, value.replace("_", " ").capitalize())
+    return _NAMES.get(value, value.replace("_", " ").capitalize())
 
 
 def _time(value: datetime) -> str:

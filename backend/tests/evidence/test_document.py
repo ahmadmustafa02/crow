@@ -60,6 +60,7 @@ def test_undecided_case_can_be_exported() -> None:
     text = _text(_record())
 
     assert "Evidence pack CRW-000001" in text
+    assert "Category B" in text
     assert "PKR 45,000.00" in text
     assert "No reply has been drafted." in text
     assert "12 entries, none changed" in text

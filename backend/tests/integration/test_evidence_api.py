@@ -74,6 +74,7 @@ async def test_pack_of_a_resolved_case(api_desk: ApiDesk, session: AsyncSession)
     ):
         assert part in text, part
     assert all("Development build: unsigned" in page for page in pages)
+    assert any("Replies to the customer" in page and "Draft 1" in page for page in pages)
     payment = (await session.scalars(select(Payment))).one()
     assert payment.sender_account not in text
     assert payment.beneficiary_account is not None
