@@ -5,7 +5,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Self
 
-from pydantic import Field, HttpUrl, PostgresDsn, SecretStr, model_validator
+from pydantic import Field, HttpUrl, PostgresDsn, RedisDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -32,6 +32,10 @@ class Settings(BaseSettings):
 
     case_run_interval_seconds: float = Field(default=2, gt=0)
 
+    # Holds the agents' stop switch and draft limit. Without it agents always run, so
+    # production refuses to start without one.
+    redis_url: RedisDsn | None = None
+
     # Signs access tokens. The default changes on every start, which only means that the
     # console fetches a new token. It does not work for several processes side by side.
     token_secret: SecretStr = Field(
@@ -50,6 +54,8 @@ class Settings(BaseSettings):
         is_set = "token_secret" in self.model_fields_set
         if self.environment is Environment.PRODUCTION and not is_set:
             raise ValueError("CROW_TOKEN_SECRET must be set in production")
+        if self.environment is Environment.PRODUCTION and self.redis_url is None:
+            raise ValueError("CROW_REDIS_URL must be set in production")
         return self
 
 

@@ -37,6 +37,17 @@ service starts; Alembic only creates the schema.
 
 Replies are written by a mock provider that fills templates, and nothing is really sent.
 
+## Stopping the agents
+
+`POST /agents/pause` stops every run before its next step; `POST /agents/resume` lets them
+continue from where they stopped. Both need a reason and are written to the audit log. A
+senior approver or an administrator may pause, and only an administrator may resume (BR-29).
+`GET /agents/status` says who changed it, when and why.
+
+The switch lives in Redis at `CROW_REDIS_URL`. If Redis cannot be read the agents stay
+paused. Without the setting the agents always run, which production refuses. At most 30
+replies are drafted a minute (BR-51); the rest wait their turn, oldest case first.
+
 ## Signing in
 
 There is no default account. Add one, which asks for a password of at least 12 characters with
@@ -87,7 +98,9 @@ uv run pytest
 
 Tests under `tests/integration` need a disposable PostgreSQL database and are skipped
 unless `CROW_TEST_DATABASE_URL` is set, for example
-`postgresql+psycopg://crow:crow@localhost:5432/crow_test`.
+`postgresql+psycopg://crow:crow@localhost:5432/crow_test`. Tests of the agents' switch
+need a Redis database they may empty, set in `CROW_TEST_REDIS_URL`, for example
+`redis://localhost:6379/15`.
 
 ## Layout
 

@@ -10,7 +10,18 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.api import audit, auth, board, cases, complaints, drafts, events, evidence, payments
+from app.api import (
+    agents,
+    audit,
+    auth,
+    board,
+    cases,
+    complaints,
+    drafts,
+    events,
+    evidence,
+    payments,
+)
 from app.auth.permissions import PERMISSIONS, Permission
 from app.auth.sessions import find_active_user
 from app.auth.tokens import read_access_token
@@ -30,6 +41,9 @@ PUBLIC: frozenset[Callable[..., Any]] = frozenset(
 )
 
 NEEDS: dict[Callable[..., Any], Permission] = {
+    agents.get_status: Permission.SEE_AGENTS,
+    agents.pause: Permission.PAUSE_AGENTS,
+    agents.resume: Permission.RESUME_AGENTS,
     audit.verify_chain: Permission.VERIFY_AUDIT,
     audit.list_case_entries: Permission.READ_CASES,
     board.list_cases: Permission.READ_CASES,
