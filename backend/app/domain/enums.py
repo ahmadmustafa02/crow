@@ -147,6 +147,14 @@ class DiagnosisLabel(StrEnum):
     NO_FAULT = "no_fault"
 
 
+class Role(StrEnum):
+    OFFICER = "officer"
+    """Operations Officer."""
+    SENIOR_APPROVER = "senior_approver"
+    COMPLIANCE_MANAGER = "compliance_manager"
+    ADMINISTRATOR = "administrator"
+
+
 class ActionStatus(StrEnum):
     """Where a drafted reply is between being proposed and being sent."""
 
