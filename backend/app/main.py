@@ -10,16 +10,17 @@ from contextlib import asynccontextmanager
 from functools import partial
 
 import httpx
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 
 from app.adapters.polling import Poller
 from app.adapters.registry import enabled_adapters
 from app.agents.runner import serve_cases
-from app.api import audit, cases, complaints, events, health, payments
+from app.api import audit, auth, cases, complaints, events, health, payments
+from app.api.access import authorise
 from app.api.errors import invalid_request
 from app.core.background import run_every
-from app.core.config import Settings, get_settings
+from app.core.config import Environment, Settings, get_settings
 from app.correlation.linking import retry_links
 from app.correlation.sweep import sweep_stuck
 from app.db.session import create_engine, create_sessionmaker
@@ -72,10 +73,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
     app.exception_handler(RequestValidationError)(invalid_request)
+    app.state.token_secret = settings.token_secret
+    app.state.has_secure_cookies = settings.environment is Environment.PRODUCTION
+    # No access check: it needs the database, and the liveness probe must work without one.
     app.include_router(health.router)
-    app.include_router(audit.router)
-    app.include_router(events.router)
-    app.include_router(payments.router)
-    app.include_router(complaints.router)
-    app.include_router(cases.router)
+    for module in (auth, audit, events, payments, complaints, cases):
+        app.include_router(module.router, dependencies=[Depends(authorise)])
     return app
