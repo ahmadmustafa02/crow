@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import uuid4
@@ -14,6 +14,7 @@ from app.correlation.linking import retry_links
 from app.domain.enums import CaseStatus, EventType
 from app.models import AuditEntry, Case, Complaint
 from app.schemas import ComplaintIn
+from app.sla.deadlines import deadline_for
 from tests.factories import START, complaint_in, event_in
 
 pytestmark = pytest.mark.integration
@@ -102,6 +103,21 @@ async def test_case_is_received_when_its_earliest_complaint_was(session: AsyncSe
     await register(session, complaint_in(received_at=START + timedelta(days=3)))
 
     assert first.case.received_at == START + timedelta(days=1)
+    assert first.case.deadline_at == deadline_for(
+        first.case.sla_category, START + timedelta(days=1)
+    )
+
+
+async def test_new_case_has_its_deadline(client: AsyncClient) -> None:
+    complaint = complaint_in()
+
+    case = (await client.post("/complaints", json=_json(complaint))).json()["case"]
+    sla = (await client.get(f"/cases/{case['id']}/sla")).json()
+
+    deadline = deadline_for(complaint.sla_category, complaint.received_at)
+    assert datetime.fromisoformat(case["deadline_at"]) == deadline
+    assert datetime.fromisoformat(sla["deadline_at"]) == deadline
+    assert sla["band"] == "breached"
 
 
 @pytest.mark.parametrize(

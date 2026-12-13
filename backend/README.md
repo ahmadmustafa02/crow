@@ -106,6 +106,7 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
 | `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
 | `app/board` | Lists cases by urgency, with each one's deadline |
+| `app/sla` | SBP deadlines in working days, the holiday calendar and urgency bands |
 | `app/evidence` | Exports a case as a PDF with personal details masked |
 | `app/approvals` | Records decisions on drafted replies and sends the approved ones |
 | `app/auth` | Staff accounts, sign-in, sessions and what each role may do |

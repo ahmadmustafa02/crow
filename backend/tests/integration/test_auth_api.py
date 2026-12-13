@@ -46,6 +46,7 @@ PROTECTED = {
     "GET /cases/{case_id}/summary": READS,
     "GET /cases/{case_id}/audit": READS,
     "GET /cases/{case_id}/baseline": READS,
+    "GET /cases/{case_id}/sla": READS,
     "GET /cases/{case_id}/drafts": READS,
     "GET /cases/{case_id}/evidence-packs": EXPORTS,
     "GET /evidence-packs/{pack_id}": EXPORTS,
