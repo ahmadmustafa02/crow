@@ -26,7 +26,7 @@ Open <http://127.0.0.1:5173>. The console sends `/api` to `http://127.0.0.1:8000
 
 - The access token is kept in memory. The refresh token is in a cookie scripts cannot read, so
   reloading the page keeps people signed in and no token is ever in browser storage.
-- Open screens ask for changes every 2 seconds. They stop after a minute without activity,
+- Open screens ask for changes every 2 seconds, and analytics every 10. They stop after a minute without activity,
   because each request would otherwise keep the session open past its 30 minute limit.
 - Approving and rejecting send the hash of the text on the screen. The API refuses it if the
   text has changed.
@@ -35,4 +35,4 @@ Open <http://127.0.0.1:5173>. The console sends `/api` to `http://127.0.0.1:8000
 ## Not built yet
 
 Manual review, logging a complaint, bulk decisions, keyboard triage, editing a reply, and the
-compliance, analytics and administration screens. Nothing shows a control for them.
+compliance and administration screens. Nothing shows a control for them.

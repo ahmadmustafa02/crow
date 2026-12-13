@@ -7,6 +7,7 @@
   --fill: #f5f6f8;
   --primary: #4357ff;
   --primary-soft: #eef0ff;
+  --primary-tint: #b9c1ff;
   --red: #c81e26;
   --red-soft: #ffedee;
   --green: #0e8a48;
@@ -406,10 +407,13 @@ label {
 }
 .top-tab {
   border: 5px solid #fff;
-  background: var(--primary-soft);
-  color: var(--primary);
+  color: var(--text);
   font-weight: 600;
   text-decoration: none;
+}
+.top-tab.active {
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 .user {
   padding-left: 6px;
@@ -820,6 +824,63 @@ td {
   padding: 12px 12px 12px 0;
   border-top: 1px solid var(--line);
   vertical-align: top;
+}
+
+/* Charts. Each is a table with a bar in every row, so that the figures can be read too. */
+.chart th,
+.chart td {
+  padding: 9px 0 9px 16px;
+  border: 0;
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.chart :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.chart tbody th {
+  color: var(--text);
+  font-size: inherit;
+}
+.chart td {
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.chart .chart-cell {
+  width: 100%;
+}
+.chart tbody tr:hover > * {
+  background: var(--fill);
+}
+.chart-bar {
+  position: relative;
+  height: 16px;
+  border-left: 1px solid var(--line);
+}
+.chart-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--primary);
+}
+.chart-bar .longer {
+  background: var(--primary-tint);
+}
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.swatch.longer {
+  background: var(--primary-tint);
+}
+.updating {
+  opacity: 0.6;
 }
 
 @media (max-width: 1100px) {
