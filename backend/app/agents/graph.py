@@ -17,7 +17,7 @@ The state holds plain JSON values. What was decided is always read from the data
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, Protocol, TypedDict
 from uuid import UUID, uuid4
@@ -33,7 +33,7 @@ from app import audit
 from app.agents import control
 from app.agents.drafting import length_problem, write_reply
 from app.agents.grounding import TimelineEvent, describe, verify_grounding
-from app.agents.investigator import investigate
+from app.agents.investigator import Investigate, by_rules
 from app.agents.llm import Model, ModelFailedError
 from app.agents.policy import looks_like_instructions, tier_triggers
 from app.approvals.content import content_hash
@@ -90,8 +90,9 @@ def build_graph(
     model: Model,
     delivery: ReplyDelivery,
     checkpointer: BaseCheckpointSaver[Any],
+    investigate: Investigate = by_rules,
 ) -> CaseGraph:
-    run = _Run(sessionmaker, model, delivery)
+    run = _Run(sessionmaker, model, delivery, investigate)
     graph = StateGraph(RunState)
     steps: dict[str, _Step] = {
         "investigate": run.investigate,
@@ -148,23 +149,34 @@ class _Run:
         sessionmaker: async_sessionmaker[AsyncSession],
         model: Model,
         delivery: ReplyDelivery,
+        investigate: Investigate,
     ) -> None:
         self._sessionmaker = sessionmaker
         self._model = model
         self._delivery = delivery
+        self._investigate = investigate
 
     async def investigate(self, state: RunState) -> RunState:
-        async with self._sessionmaker.begin() as session:
+        async with self._sessionmaker() as session:
             file = await _load(session, state)
-            diagnosis = await investigate(file.payment, file.events)
-            if diagnosis is None:
-                return {"failure": "the payment shows no conclusion yet"}
+        # Outside the transaction: a model call can take minutes.
+        try:
+            finding = await self._investigate(
+                file.payment, file.events, file.complaints, datetime.now(UTC)
+            )
+        except ModelFailedError as error:
+            return {"failure": str(error)}
+        if finding is None:
+            return {"failure": "the payment shows no conclusion yet"}
+        diagnosis = finding.diagnosis
+        trace = {"trace": finding.trace} if finding.trace else {}
+        async with self._sessionmaker.begin() as session:
             await audit.write(
                 session,
                 actor="agent:investigator",
                 action="diagnosis.recorded",
                 case_id=file.case.id,
-                detail=diagnosis.model_dump(),
+                detail=diagnosis.model_dump() | trace,
             )
         result: RunState = {
             "diagnosis": diagnosis.model_dump(mode="json"),
