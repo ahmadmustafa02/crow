@@ -2,11 +2,11 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app.board.deadlines import SlaBand, deadline_for, read_clock, working_time
 from app.correlation.rules import PAKISTAN_TIME
 from app.domain.enums import SlaCategory
+from app.sla.deadlines import SlaBand, deadline_for, read_clock, working_time
 
-A, B = SlaCategory.CATEGORY_A, SlaCategory.CATEGORY_B
+A, B, MAJOR = SlaCategory.CATEGORY_A, SlaCategory.CATEGORY_B, SlaCategory.MAJOR
 
 
 def _at(day: int, hour: int = 0, minute: int = 0) -> datetime:
@@ -65,3 +65,40 @@ def test_breached_case_counts_up() -> None:
     clock = read_clock(A, _at(19), _at(20), _at(20, 3))
 
     assert clock.remaining == timedelta(hours=-3)
+
+
+@pytest.mark.parametrize(
+    ("category", "deadline"),
+    [
+        (A, _at(22, 23, 59)),
+        (B, _at(28, 23, 59)),
+        (MAJOR, datetime(2026, 11, 2, 23, 59, tzinfo=PAKISTAN_TIME)),
+    ],
+)
+def test_each_category_has_its_turnaround(category: SlaCategory, deadline: datetime) -> None:
+    assert deadline_for(category, _at(19, 10)) == deadline
+
+
+def test_friday_evening_complaint_starts_counting_on_monday() -> None:
+    friday_evening = _at(23, 18, 30)
+
+    assert deadline_for(A, friday_evening) == _at(28, 23, 59)
+
+
+def test_holiday_inside_the_window_is_skipped() -> None:
+    friday = datetime(2026, 11, 6, 15, tzinfo=PAKISTAN_TIME)
+    # Monday 9 November is Iqbal Day.
+    assert deadline_for(A, friday) == datetime(2026, 11, 12, 23, 59, tzinfo=PAKISTAN_TIME)
+
+
+def test_eid_and_pakistan_day_are_skipped() -> None:
+    # Eid ul Fitr on Friday 20 March, then the weekend, then Pakistan Day on Monday 23 March.
+    thursday = datetime(2026, 3, 19, 10, tzinfo=PAKISTAN_TIME)
+
+    assert deadline_for(A, thursday) == datetime(2026, 3, 26, 23, 59, tzinfo=PAKISTAN_TIME)
+
+
+def test_holidays_are_not_working_time() -> None:
+    iqbal_day = datetime(2026, 11, 9, tzinfo=PAKISTAN_TIME)
+
+    assert working_time(iqbal_day, iqbal_day + timedelta(days=1)) == timedelta()

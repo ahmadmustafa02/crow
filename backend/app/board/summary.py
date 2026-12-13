@@ -9,9 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.board.deadlines import SlaClock, read_clock
 from app.domain.enums import CaseStatus
 from app.models import Case, Complaint, DraftedAction, Payment
+from app.sla.deadlines import SlaClock, read_clock
 
 FINISHED = frozenset({CaseStatus.RESOLVED, CaseStatus.CLOSED})
 
