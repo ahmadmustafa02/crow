@@ -13,10 +13,11 @@ from app.domain.enums import (
     EventType,
     PaymentState,
     Rail,
+    Role,
     SlaCategory,
     SourceSystem,
 )
-from app.models import Complaint, Event, Payment
+from app.models import Complaint, Event, Payment, User
 from app.schemas import ComplaintIn, EventIn
 
 START = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)
@@ -98,3 +99,16 @@ def complaint_in(**overrides: Any) -> ComplaintIn:
 def complaint(**overrides: Any) -> Complaint:
     """An unsaved complaint, for tests that need no database."""
     return Complaint(**complaint_in(**overrides).model_dump())
+
+
+def user(role: Role = Role.OFFICER, **overrides: Any) -> User:
+    """A member of staff who cannot sign in with any password."""
+    identifier = uuid4()
+    fields = {
+        "id": identifier,
+        "email": f"{identifier}@crow.test",
+        "name": "Hira Javed",
+        "role": role,
+        "password_hash": "unusable",
+    }
+    return User(**(fields | overrides))
