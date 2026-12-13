@@ -1,0 +1,84 @@
+# Crow in one command: cp .env.example .env, fill it in, then docker compose up -d --build
+# The API runs its background workers (correlation sweep, source polling, agent runs) in
+# its own process, so there is no separate worker container.
+
+name: crow
+
+x-api-image: &api-image
+  build: ./backend
+  image: crow-api
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: crow
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crow"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Saved to disk, so a stopped agent switch stays stopped after a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *api-image
+    environment:
+      CROW_ENVIRONMENT: production
+      CROW_DATABASE_URL: postgresql+psycopg://crow:${POSTGRES_PASSWORD}@postgres:5432/crow
+      CROW_REDIS_URL: redis://redis:6379/0
+      CROW_TOKEN_SECRET: ${CROW_TOKEN_SECRET:?set CROW_TOKEN_SECRET in .env}
+      CROW_WALLET_URL: http://mocks:8001/mock/wallet/ledger
+      CROW_ONELINK_URL: http://mocks:8001/mock/1link/ibft/status
+      CROW_RAAST_URL: http://mocks:8001/mock/raast/messages
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Stand-ins for the wallet ledger, 1LINK and Raast, holding the demo's stuck transfer.
+  mocks:
+    <<: *api-image
+    command: ["uvicorn", "app.mocks.server:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/mock/raast/messages')"]
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/web.Dockerfile
+    restart: unless-stopped
+    environment:
+      CROW_SITE_ADDRESS: ${CROW_SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  postgres:
+  redis:
+  caddy_data:
+  caddy_config:
