@@ -19,7 +19,7 @@ MAX_SCHEMA_RETRIES = 2
 
 @dataclass(frozen=True, slots=True)
 class Message:
-    role: Literal["system", "user"]
+    role: Literal["system", "user", "assistant"]
     content: str
 
 
@@ -31,8 +31,16 @@ class ModelFailedError(Exception):
     """No usable answer within the allowed attempts. A person has to take over."""
 
 
+class ModelUnavailableError(ModelFailedError):
+    """The model could not be reached at all, so it says nothing about the case."""
+
+
 class LLMProvider(Protocol):
-    """One model vendor. Implementations raise :class:`ProviderError` when a call fails."""
+    """One model vendor.
+
+    Implementations raise :class:`ProviderError` when a call fails, or
+    :class:`ModelUnavailableError` when trying again cannot help.
+    """
 
     async def complete(self, messages: Sequence[Message], schema: type[BaseModel]) -> str:
         """Return JSON text that should match ``schema``."""
@@ -71,4 +79,4 @@ class Model:
         try:
             return await self._provider.complete(messages, schema)
         except ProviderError as error:
-            raise ModelFailedError("model is unavailable") from error
+            raise ModelUnavailableError("model is unavailable") from error
