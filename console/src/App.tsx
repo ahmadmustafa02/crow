@@ -2,6 +2,7 @@ import { Link, Route, Routes } from "react-router-dom";
 
 import { canReadCases, useSession } from "./auth/session";
 import { Layout } from "./components/Layout";
+import { Queue } from "./pages/Queue";
 import { System } from "./pages/System";
 
 export function App() {
@@ -9,7 +10,13 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {!canReadCases(user) && <Route index element={<System />} />}
+        {canReadCases(user) ? (
+          <>
+            <Route index element={<Queue />} />
+          </>
+        ) : (
+          <Route index element={<System />} />
+        )}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
