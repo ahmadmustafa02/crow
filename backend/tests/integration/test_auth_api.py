@@ -28,6 +28,7 @@ PASSWORD = "kestrel-test-2026"  # noqa: S105
 READS = Permission.READ_CASES
 DECIDES = Permission.DECIDE_REPLIES
 VERIFIES = Permission.VERIFY_AUDIT
+EXPORTS = Permission.EXPORT_EVIDENCE
 
 PROBES = {"GET /healthz", "GET /readyz"}
 OPEN = {
@@ -44,7 +45,10 @@ PROTECTED = {
     "GET /cases/{case_id}/audit": READS,
     "GET /cases/{case_id}/baseline": READS,
     "GET /cases/{case_id}/drafts": READS,
+    "GET /cases/{case_id}/evidence-packs": EXPORTS,
+    "GET /evidence-packs/{pack_id}": EXPORTS,
     "GET /payments/{payment_id}/timeline": READS,
+    "POST /cases/{case_id}/evidence-packs": EXPORTS,
     "POST /drafts/{draft_id}/approve": DECIDES,
     "POST /drafts/{draft_id}/reject": DECIDES,
 }
@@ -236,9 +240,9 @@ async def test_roles_reach_only_what_they_may(
 
 def test_permission_matrix() -> None:
     assert {
-        Role.OFFICER: {READS, DECIDES, VERIFIES},
-        Role.SENIOR_APPROVER: {READS, DECIDES, VERIFIES},
-        Role.COMPLIANCE_MANAGER: {READS, VERIFIES},
+        Role.OFFICER: {READS, DECIDES, VERIFIES, EXPORTS},
+        Role.SENIOR_APPROVER: {READS, DECIDES, VERIFIES, EXPORTS},
+        Role.COMPLIANCE_MANAGER: {READS, VERIFIES, EXPORTS},
         Role.ADMINISTRATOR: {VERIFIES},
     } == PERMISSIONS
 
