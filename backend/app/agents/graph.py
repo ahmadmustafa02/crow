@@ -35,6 +35,7 @@ from app.agents.drafting import length_problem, write_reply
 from app.agents.grounding import TimelineEvent, describe, verify_grounding
 from app.agents.investigator import investigate
 from app.agents.llm import Model, ModelFailedError
+from app.agents.phrases import allowed_phrases
 from app.agents.policy import looks_like_instructions, tier_triggers
 from app.approvals.content import content_hash
 from app.approvals.delivery import ReplyDelivery
@@ -203,7 +204,9 @@ class _Run:
         async with self._sessionmaker.begin() as session:
             file = await _load(session, state)
             timeline: dict[str, TimelineEvent] = {str(event.id): event for event in file.events}
-            grounding = verify_grounding(draft, timeline)
+            grounding = verify_grounding(
+                draft, timeline, allowed_phrases(format_case_reference(file.case.number))
+            )
             problems = list(describe(grounding))
             if not grounding.claims:
                 problems.append("It states nothing that the timeline proves")

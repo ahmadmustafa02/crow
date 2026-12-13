@@ -5,7 +5,7 @@ rather than trusting the drafting model's own account of what it wrote.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -63,9 +63,15 @@ class Grounding:
         return self.claims > 0 and not self.ungrounded
 
 
-def verify_grounding(draft: Draft, timeline: dict[str, TimelineEvent]) -> Grounding:
-    """Check every sentence that states a fact against the events it cites."""
-    claims = [sentence for sentence in draft.sentences if _is_claim(sentence)]
+def verify_grounding(
+    draft: Draft, timeline: dict[str, TimelineEvent], allowed_phrases: Collection[str]
+) -> Grounding:
+    """Check every sentence against the events it cites.
+
+    Only ``allowed_phrases`` need no proof. Everything else counts as a claim, because no
+    pattern can tell "Your money has been refunded." from a harmless sentence.
+    """
+    claims = [sentence for sentence in draft.sentences if sentence.text not in allowed_phrases]
     ungrounded = tuple(
         sentence.text
         for sentence in claims
@@ -76,22 +82,6 @@ def verify_grounding(draft: Draft, timeline: dict[str, TimelineEvent]) -> Ground
         )
     )
     return Grounding(len(claims), ungrounded)
-
-
-def _is_claim(sentence: Sentence) -> bool:
-    """A sentence claims something if its author says so or if it contains a fact.
-
-    The second part matters: a model that forgets to cite a sentence must not get that
-    sentence past the check.
-    """
-    return bool(
-        sentence.event_type is not None
-        or sentence.event_ids
-        or _amounts(sentence.text)
-        or _TIME.search(sentence.text)
-        or _DATE.search(sentence.text)
-        or _institutions(sentence.text)
-    )
 
 
 def _supports(event: TimelineEvent, sentence: Sentence) -> bool:
@@ -139,4 +129,7 @@ def _mentions(text: str, names: Iterable[str]) -> bool:
 
 def describe(grounding: Grounding) -> Sequence[str]:
     """Explain the failures in words a drafting model can act on."""
-    return [f"Not proved by the events it cites: {text}" for text in grounding.ungrounded]
+    return [
+        f"Neither proved by the events it cites nor an allowed phrase: {text}"
+        for text in grounding.ungrounded
+    ]
