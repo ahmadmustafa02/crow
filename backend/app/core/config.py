@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     stuck_sweep_interval_seconds: float = Field(default=30, gt=0)
     link_retry_interval_seconds: float = Field(default=60, gt=0)
 
+    case_run_interval_seconds: float = Field(default=2, gt=0)
+
     # A source without an address is not polled.
     wallet_url: HttpUrl | None = None
     onelink_url: HttpUrl | None = None
