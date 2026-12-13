@@ -3,12 +3,14 @@ import { NavLink, Navigate, useParams } from "react-router-dom";
 import { useCase, useDrafts, useSummary, useTimeline } from "../api/queries";
 import { CaseHeader } from "../case/CaseHeader";
 import { Investigation } from "../case/Investigation";
+import { Reply } from "../case/Reply";
 import { Timeline } from "../case/Timeline";
 import { Problem } from "../components/ui";
 
 const TABS = {
   timeline: "Timeline",
   investigation: "Investigation",
+  reply: "Reply and approval",
 };
 
 export function Case() {
@@ -41,6 +43,9 @@ export function Case() {
       {tab === "timeline" && <Timeline detail={detail.data} timeline={timeline.data} />}
       {tab === "investigation" && (
         <Investigation detail={detail.data} timeline={timeline.data} drafts={drafts.data} />
+      )}
+      {tab === "reply" && (
+        <Reply summary={summary.data} timeline={timeline.data} drafts={drafts.data} />
       )}
     </main>
   );
