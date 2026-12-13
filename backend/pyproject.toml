@@ -14,10 +14,14 @@ dependencies = [
     "pydantic>=2.14",
     "pydantic-settings>=2.16",
     "pyjwt>=2.10",
+    "redis>=6",
     "reportlab>=4.4",
     "sqlalchemy[asyncio]>=2.1",
     "uvicorn[standard]>=0.56",
 ]
+
+[project.scripts]
+crow-sim = "app.simulator.cli:main"
 
 [build-system]
 requires = ["hatchling"]

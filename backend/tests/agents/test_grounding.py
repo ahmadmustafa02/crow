@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 
 from app.agents.grounding import TimelineEvent, verify_grounding
+from app.agents.phrases import THANKS, allowed_phrases
 from app.domain.enums import EventType
 from app.schemas.draft import Draft, Sentence
 from tests.factories import event
@@ -23,11 +24,11 @@ DEBIT = _claim("PKR 45,000 left your JazzCash account at 2:00 pm.", "debit", Eve
 SENT_ON = _claim("1LINK passed it to HBL at 2:01 pm.", "forward", EventType.FORWARDED)
 TIMEOUT = _claim("HBL had not answered by 2:02 pm.", "timeout", EventType.TIMED_OUT)
 DATED = _claim("You sent it on 10 Nov.", "debit", EventType.DEBITED)
-GREETING = Sentence(text="Thank you for contacting us.")
+GREETING = Sentence(text=THANKS)
 
 
 def _verify(*sentences: Sentence) -> tuple[bool, Decimal]:
-    result = verify_grounding(Draft(sentences=sentences), TIMELINE)
+    result = verify_grounding(Draft(sentences=sentences), TIMELINE, allowed_phrases("CRW-000001"))
     return result.is_pass, result.rate
 
 
@@ -93,9 +94,24 @@ def test_facts_from_different_events_are_not_combined() -> None:
     assert not _verify(mixed)[0]
 
 
-@pytest.mark.parametrize("text", ["HBL has your money.", "You will get Rs 45,000.", "By 5:00 pm."])
-def test_fact_the_model_did_not_declare_is_still_a_claim(text: str) -> None:
-    assert not _verify(DEBIT, Sentence(text=text))[0]
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your money has been refunded.",
+        "Your money has not been lost.",
+        "HBL has your money.",
+        "You will get Rs 45,000.",
+        "By 5:00 pm.",
+        f"{THANKS} Your money is safe.",
+        "Ref CRW-000002.",
+    ],
+)
+def test_uncited_sentence_outside_the_list_blocks(text: str) -> None:
+    assert _verify(DEBIT, Sentence(text=text)) == (False, Decimal("0.50"))
+
+
+def test_reference_of_the_case_needs_no_proof() -> None:
+    assert _verify(DEBIT, Sentence(text="Ref CRW-000001.")) == (True, Decimal(1))
 
 
 def test_citing_an_unknown_event_blocks() -> None:

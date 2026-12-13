@@ -43,4 +43,14 @@ def test_production_needs_its_own_secret(monkeypatch: pytest.MonkeyPatch) -> Non
     with pytest.raises(ValidationError, match="CROW_TOKEN_SECRET"):
         Settings(environment=Environment.PRODUCTION, database_url=URL)
 
-    Settings(environment=Environment.PRODUCTION, database_url=URL, token_secret=SECRET)
+    Settings(
+        environment=Environment.PRODUCTION,
+        database_url=URL,
+        token_secret=SECRET,
+        redis_url="redis://redis:6379/0",
+    )
+
+
+def test_production_needs_redis_for_the_agent_switch() -> None:
+    with pytest.raises(ValidationError, match="CROW_REDIS_URL"):
+        Settings(environment=Environment.PRODUCTION, database_url=URL, token_secret=SECRET)

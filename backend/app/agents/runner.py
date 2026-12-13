@@ -7,6 +7,7 @@ recording a decision and acting on it: the next pass sees the same status and go
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -26,12 +27,13 @@ from app.agents.graph import CaseGraph, build_graph, hand_to_person
 from app.agents.investigator import by_rules, configured_investigator
 from app.agents.llm import Model
 from app.agents.mock_provider import MockProvider
+from app.agents.waiting import is_processing
 from app.approvals.delivery import MockDelivery
 from app.approvals.execution import NotApprovedError
 from app.core.background import run_every
 from app.core.config import Settings
 from app.domain.enums import CaseStatus
-from app.models import Case
+from app.models import Case, Payment
 
 if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
@@ -72,13 +74,7 @@ async def advance_cases(sessionmaker: async_sessionmaker[AsyncSession], graph: C
     """Move every case that is not waiting for a person as far as it can go."""
     if await is_paused():
         return
-    async with sessionmaker() as session:
-        case_ids = list(
-            await session.scalars(
-                select(Case.id).where(Case.status.in_(_RUNNABLE)).order_by(Case.received_at)
-            )
-        )
-    for case_id in case_ids:
+    for case_id in await _runnable_cases(sessionmaker):
         try:
             await advance(graph, case_id)
         except AgentsPausedError:
@@ -94,6 +90,27 @@ async def advance_cases(sessionmaker: async_sessionmaker[AsyncSession], graph: C
         except Exception:
             # One broken case must not stop the others.
             logger.exception("run of case %s failed; it will be tried again", case_id)
+
+
+async def _runnable_cases(sessionmaker: async_sessionmaker[AsyncSession]) -> list[UUID]:
+    """Return the cases that can move now, oldest first.
+
+    A case whose payment is still being processed is left out rather than started, because
+    every start is saved and this is asked every few seconds.
+    """
+    now = datetime.now(UTC)
+    async with sessionmaker() as session:
+        rows = await session.execute(
+            select(Case, Payment)
+            .join(Payment, Payment.id == Case.payment_id)
+            .where(Case.status.in_(_RUNNABLE))
+            .order_by(Case.received_at)
+        )
+        return [
+            case.id
+            for case, payment in rows
+            if case.status is CaseStatus.EXECUTING or not is_processing(payment, now)
+        ]
 
 
 async def advance(graph: CaseGraph, case_id: UUID) -> None:

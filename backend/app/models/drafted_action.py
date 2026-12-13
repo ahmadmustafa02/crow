@@ -42,6 +42,10 @@ class DraftedAction(Base):
         JSONB, comment="The diagnosis the reply was written from."
     )
     grounding_rate: Mapped[Decimal] = mapped_column(Numeric(3, 2))
+    payment_fingerprint: Mapped[str | None] = mapped_column(
+        String(64),
+        comment="Identifies what was known about the payment when the reply was drafted.",
+    )
     tier_triggers: Mapped[list[str]] = mapped_column(
         ARRAY(String(32)), comment="Why a senior approval is needed. Empty for tier 1."
     )
@@ -51,6 +55,7 @@ class DraftedAction(Base):
         # BR-22: nothing that is not fully proved can even be put to an approver.
         CheckConstraint("grounding_rate = 1", name="fully_grounded"),
         CheckConstraint("content_hash ~ '^[0-9a-f]{64}$'", name="content_hash_hex"),
+        CheckConstraint("payment_fingerprint ~ '^[0-9a-f]{64}$'", name="payment_fingerprint_hex"),
         Index(None, "case_id", "created_at"),
         Index(
             "uq_drafted_actions_undecided_per_case",

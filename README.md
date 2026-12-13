@@ -1,5 +1,7 @@
 # Crow
 
+[![CI](https://github.com/ahmadmustafa02/crow/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmadmustafa02/crow/actions/workflows/ci.yml)
+
 A trust and control layer for payment complaint investigation at EMIs, fintechs and banks.
 
 Crow is a self-hosted service. It ingests payment events from a wallet ledger, the 1LINK
@@ -11,10 +13,18 @@ without an explicit, audited human approval.
 
 | Path | Contents |
 | --- | --- |
-| `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA |
-| `simulator/` | Multi-rail payment simulator with ground-truth labels (planned) |
+| `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA, simulator |
 | `console/` | React and TypeScript operations console |
-| `infra/` | Docker Compose, reverse proxy and deployment configuration (planned) |
+| `infra/` | Caddy, the console image, the demo seed script and how to deploy |
+
+## Running it
+
+```sh
+cp .env.example .env && docker compose up -d --build && ./infra/seed.sh
+```
+
+Then open <http://localhost>. [`infra/README.md`](infra/README.md) covers the demo accounts and
+deploying to a server with HTTPS.
 
 ## Development
 
