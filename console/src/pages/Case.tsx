@@ -1,7 +1,9 @@
 import { NavLink, Navigate, useParams } from "react-router-dom";
 
 import { useCase, useDrafts, useSummary, useTimeline } from "../api/queries";
+import { AuditTrail } from "../case/AuditTrail";
 import { CaseHeader } from "../case/CaseHeader";
+import { EvidencePack } from "../case/EvidencePack";
 import { Investigation } from "../case/Investigation";
 import { Reply } from "../case/Reply";
 import { Timeline } from "../case/Timeline";
@@ -11,6 +13,8 @@ const TABS = {
   timeline: "Timeline",
   investigation: "Investigation",
   reply: "Reply and approval",
+  audit: "Audit trail",
+  evidence: "Evidence pack",
 };
 
 export function Case() {
@@ -47,6 +51,8 @@ export function Case() {
       {tab === "reply" && (
         <Reply summary={summary.data} timeline={timeline.data} drafts={drafts.data} />
       )}
+      {tab === "audit" && <AuditTrail caseId={caseId} drafts={drafts.data} />}
+      {tab === "evidence" && <EvidencePack summary={summary.data} />}
     </main>
   );
 }
