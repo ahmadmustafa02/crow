@@ -1,5 +1,7 @@
 # Crow
 
+[![CI](https://github.com/ahmadmustafa02/crow/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmadmustafa02/crow/actions/workflows/ci.yml)
+
 A trust and control layer for payment complaint investigation at EMIs, fintechs and banks.
 
 Crow is a self-hosted service. It ingests payment events from a wallet ledger, the 1LINK
