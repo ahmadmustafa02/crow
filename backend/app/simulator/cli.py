@@ -6,6 +6,7 @@ and complaints to Crow's API unless ``--dry-run`` is given.
 
 import argparse
 import csv
+import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,6 +26,10 @@ def write(run: Run, out: Path) -> None:
         file.writelines(event.model_dump_json() + "\n" for event in run.events())
     with (out / "complaints.jsonl").open("w", encoding="utf-8") as file:
         file.writelines(complaint.model_dump_json() + "\n" for complaint in run.complaints)
+    with (out / "scenarios.jsonl").open("w", encoding="utf-8") as file:
+        file.writelines(
+            json.dumps(scenario, separators=(",", ":")) + "\n" for scenario in run.scenarios()
+        )
     with (out / "labels.csv").open("w", encoding="utf-8", newline="") as file:
         writer = csv.writer(file)
         writer.writerow(

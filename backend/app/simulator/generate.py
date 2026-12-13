@@ -9,11 +9,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+from app.adapters.base import SourceAdapter, event_id
 from app.adapters.onelink import OneLinkAdapter
 from app.adapters.raast import RaastAdapter
 from app.adapters.wallet import WalletAdapter
 from app.correlation.rules import PAKISTAN_TIME
-from app.domain.enums import DiagnosisLabel, Rail, SlaCategory
+from app.domain.enums import DiagnosisLabel, EventType, Rail, SlaCategory, SourceSystem
 from app.schemas import ComplaintIn, EventIn
 
 Record = dict[str, Any]
@@ -75,28 +76,50 @@ class Label:
     """The complaint about this payment, if one was made."""
 
 
+type Sourced = tuple[SourceSystem, Record]
+
+
+@dataclass(frozen=True, slots=True)
+class Incident:
+    """One complaint with the records of the payments it is about, and the truth."""
+
+    complaint: ComplaintIn
+    records: list[Sourced]
+    payment_event_id: str
+    """The ``source_event_id`` of the debit the complaint is about."""
+    label: DiagnosisLabel
+
+
 @dataclass(slots=True)
 class Run:
     seed: int
-    wallet: list[Record] = field(default_factory=list)
-    onelink: list[Record] = field(default_factory=list)
-    raast: list[Record] = field(default_factory=list)
+    records: list[Sourced] = field(default_factory=list)
     complaints: list[ComplaintIn] = field(default_factory=list)
     labels: list[Label] = field(default_factory=list)
+    incidents: list[Incident] = field(default_factory=list)
 
     def events(self) -> list[EventIn]:
         """Every record as Crow's adapters read it, in the order the sources produced them."""
-        sources = (
-            (_adapter(WalletAdapter), self.wallet),
-            (_adapter(OneLinkAdapter), self.onelink),
-            (_adapter(RaastAdapter), self.raast),
-        )
-        events = [
-            adapter.normalise(json.dumps(record, separators=(",", ":")))
-            for adapter, records in sources
-            for record in records
-        ]
+        events = [_normalise(source, record) for source, record in self.records]
         return sorted(events, key=lambda event: (event.occurred_at, event.source_event_id))
+
+    def scenarios(self) -> list[dict[str, Any]]:
+        """Each complaint with its payment's events and true label, as M4's evaluation reads
+        them (``app.evaluation.scenario.Scenario``)."""
+        return [
+            {
+                "events": [
+                    _normalise(source, record).model_dump(mode="json")
+                    for source, record in incident.records
+                ],
+                "complaint": incident.complaint.model_dump(mode="json"),
+                "payment_event_id": incident.payment_event_id,
+                "labels": [incident.label],
+                "noise": "clean",
+                "language": "english",
+            }
+            for incident in self.incidents
+        ]
 
     @property
     def last_moment(self) -> datetime:
@@ -133,17 +156,28 @@ def simulate(
         )
         payment.beneficiary(rng)
         complaint_about = payment.play(outcome)
+        records = payment.records
         if outcome is DUPLICATE:
             # The wallet charged the customer again minutes later, but only one transfer went
             # out (BR-15): a second debit with no credit. The complaint is about that charge.
             again = payment.again(f"SIM{seed}-{number:06d}D", payments + number)
             again.debit_only()
             complaint_about = again
+            records = payment.records + again.records
             run.labels.append(payment.label(DUPLICATE, None))
         complaint_id = None
         if outcome is not None:
             complaint_id = f"SIM{seed}-C{number:06d}"
-            run.complaints.append(complaint_about.complaint(outcome, complaint_id))
+            complaint = complaint_about.complaint(outcome, complaint_id)
+            run.complaints.append(complaint)
+            run.incidents.append(
+                Incident(
+                    complaint=complaint,
+                    records=records,
+                    payment_event_id=event_id(complaint_about.transaction_id, EventType.DEBITED),
+                    label=outcome,
+                )
+            )
         run.labels.append(complaint_about.label(outcome or NO_FAULT, complaint_id))
     run.complaints.sort(key=lambda complaint: complaint.received_at)
     return run
@@ -176,6 +210,11 @@ class _Payment:
     beneficiary_account: str = ""
     beneficiary_bank: str = ""
     last_record_at: datetime | None = None
+    records: list[Sourced] = field(default_factory=list)
+
+    def _keep(self, source: SourceSystem, record: Record) -> None:
+        self.records.append((source, record))
+        self.run.records.append((source, record))
 
     def beneficiary(self, rng: random.Random) -> None:
         if self.rail is Rail.WALLET:
@@ -284,7 +323,7 @@ class _Payment:
             record |= {"rrn": self._rrn, "stan": self._stan}
         elif self.rail is Rail.RAAST:
             record["endToEndId"] = self.transaction_id
-        self.run.wallet.append(record)
+        self._keep(SourceSystem.WALLET_LEDGER, record)
 
     def _switch(self, status: str, seconds: int, response_code: str | None = None) -> None:
         record: Record = {
@@ -301,7 +340,7 @@ class _Payment:
         }
         if response_code:
             record["responseCode"] = response_code
-        self.run.onelink.append(record)
+        self._keep(SourceSystem.ONELINK, record)
 
     def _message(self, status: str, seconds: int, reason_code: str | None = None) -> None:
         record: Record = {
@@ -317,7 +356,7 @@ class _Payment:
         }
         if reason_code:
             record["reasonCode"] = reason_code
-        self.run.raast.append(record)
+        self._keep(SourceSystem.RAAST, record)
 
     def complaint(self, label: DiagnosisLabel, complaint_id: str) -> ComplaintIn:
         assert self.last_record_at is not None  # noqa: S101
@@ -374,6 +413,16 @@ def _iban(rng: random.Random, bank: str) -> str:
     return f"PK{rng.randrange(10, 100)}{bank}{rng.randrange(10**16):016d}"
 
 
-def _adapter[T](kind: type[T]) -> T:
+def _normalise(source: SourceSystem, record: Record) -> EventIn:
+    return _ADAPTERS[source].normalise(json.dumps(record, separators=(",", ":")))
+
+
+def _adapter(kind: type[SourceAdapter]) -> SourceAdapter:
     # ``normalise`` needs no connection, so the adapter is made without one.
     return kind.__new__(kind)
+
+
+_ADAPTERS = {
+    adapter.source_system: _adapter(adapter)
+    for adapter in (WalletAdapter, OneLinkAdapter, RaastAdapter)
+}

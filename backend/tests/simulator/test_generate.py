@@ -6,6 +6,7 @@ import pytest
 
 from app.correlation.rules import PAKISTAN_TIME
 from app.domain.enums import DiagnosisLabel, Rail, SourceSystem
+from app.schemas import ComplaintIn, EventIn
 from app.simulator.cli import write
 from app.simulator.generate import DEFAULT_MIX, Run, simulate
 
@@ -22,7 +23,7 @@ def test_same_seed_writes_the_same_files(tmp_path: Path) -> None:
     for name in ("first", "second"):
         write(simulate(seed=SEED, payments=300, start=START), tmp_path / name)
 
-    for file in ("events.jsonl", "complaints.jsonl", "labels.csv"):
+    for file in ("events.jsonl", "complaints.jsonl", "labels.csv", "scenarios.jsonl"):
         assert (tmp_path / "first" / file).read_bytes() == (tmp_path / "second" / file).read_bytes()
 
 
@@ -72,3 +73,16 @@ def test_events_are_in_source_order(big_run: Run) -> None:
 def test_mix_cannot_exceed_every_payment() -> None:
     with pytest.raises(ValueError, match="more than every payment"):
         simulate(seed=1, payments=10, start=START, mix={DiagnosisLabel.STUCK: 1.5})
+
+
+def test_scenarios_are_what_the_evaluation_reads(big_run: Run) -> None:
+    scenarios = big_run.scenarios()
+
+    assert len(scenarios) == len(big_run.complaints)
+    for scenario in scenarios:
+        events = [EventIn.model_validate(event) for event in scenario["events"]]
+        ComplaintIn.model_validate(scenario["complaint"])
+        assert [DiagnosisLabel(label) for label in scenario["labels"]] == scenario["labels"]
+        assert scenario["payment_event_id"] in {event.source_event_id for event in events}
+    duplicate = next(s for s in scenarios if s["labels"] == [DiagnosisLabel.DUPLICATE])
+    assert sum(event["event_type"] == "debited" for event in duplicate["events"]) == 2
