@@ -2,6 +2,7 @@ import { Link, Route, Routes } from "react-router-dom";
 
 import { canReadCases, useSession } from "./auth/session";
 import { Layout } from "./components/Layout";
+import { Case } from "./pages/Case";
 import { Queue } from "./pages/Queue";
 import { System } from "./pages/System";
 
@@ -13,6 +14,7 @@ export function App() {
         {canReadCases(user) ? (
           <>
             <Route index element={<Queue />} />
+            <Route path="cases/:caseId/:tab?" element={<Case />} />
           </>
         ) : (
           <Route index element={<System />} />
