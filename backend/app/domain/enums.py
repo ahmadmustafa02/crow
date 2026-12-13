@@ -163,6 +163,8 @@ class ActionStatus(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
     SENT = "sent"
+    SUPERSEDED = "superseded"
+    """Approved, but the payment had changed since it was drafted, so it was not sent."""
 
 
 class ApprovalDecision(StrEnum):

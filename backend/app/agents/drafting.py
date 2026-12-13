@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from app.agents.llm import Message, Model
+from app.agents.phrases import allowed_phrases
 from app.correlation.rules import PAKISTAN_TIME
 from app.domain.enums import ComplaintChannel, DiagnosisLabel
 from app.domain.institutions import name_of
@@ -14,7 +15,8 @@ from app.schemas.draft import Draft
 _INSTRUCTIONS = (
     "Write a short, polite reply to a customer whose payment is described below. State only "
     "what the events show. Put one fact in each sentence. For every sentence that states a "
-    "fact, give the IDs of the events that prove it and the type of what happened."
+    "fact, give the IDs of the events that prove it and the type of what happened. Any other "
+    "sentence must be copied exactly from the allowed phrases."
 )
 
 # BR-25.
@@ -42,6 +44,7 @@ async def write_reply(
         "channel": channel,
         "case_reference": reference,
         "events": [_summary(short, event) for short, event in zip(ids, events, strict=True)],
+        "allowed_phrases": sorted(allowed_phrases(reference)),
         "problems_with_previous_draft": list(problems),
     }
     draft = await model.complete(

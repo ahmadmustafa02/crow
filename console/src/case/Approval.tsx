@@ -164,6 +164,10 @@ function whyNot(draft: DraftedReply, summary: CaseSummary, user: User): string |
       return summary.status === "manual_handling"
         ? "Rejected. A person has to handle this case now."
         : "Rejected. Crow is writing it again.";
+    case "superseded":
+      return summary.status === "manual_handling"
+        ? "Not sent, because the payment changed. A person has to handle this case now."
+        : "Not sent, because the payment changed. Crow is writing it again.";
     case "awaiting_senior_approval":
       if (user.role !== "senior_approver") return "Waiting for a senior approver.";
       if (draft.decisions.some((decision) => decision.approver_id === user.id)) {

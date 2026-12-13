@@ -213,7 +213,8 @@ async def test_deactivated_user_is_out_at_once(
     assert await _verify(visitor, token) == 401
 
 
-def test_every_endpoint_is_accounted_for(app: FastAPI) -> None:
+# Not sync: on Windows its database fixture then gets an event loop psycopg cannot use.
+async def test_every_endpoint_is_accounted_for(app: FastAPI) -> None:
     operations = {
         f"{method.upper()} {path}"
         for path, methods in app.openapi()["paths"].items()

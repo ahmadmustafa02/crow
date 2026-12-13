@@ -1,10 +1,14 @@
 """The agent run of one case, as a LangGraph graph.
 
     investigate -> draft -> verify -> propose -> approval_gate -> execute
-                     ^        |                       |
-                     +--------+ not proved            +-> investigate, if rejected
+                     ^        |                       |              |
+                     +--------+ not proved            |              +-> investigate, if the
+                                                      |                  payment has changed
+                                                      +-> investigate, if rejected
 
-Any step that cannot go on leads to ``hand_over``, which gives the case to a person.
+Any step that cannot go on leads to ``hand_over``, which gives the case to a person. If the
+payment is still being processed, ``investigate`` ends the run instead and the case stays
+under investigation. The runner starts it again once there is something to conclude.
 
 LangGraph saves the state after every step, so a run continues from its last finished
 step after a restart. Two things follow. A step may run twice if Crow stops before its
@@ -17,7 +21,7 @@ The state holds plain JSON values. What was decided is always read from the data
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal, Protocol, TypedDict
 from uuid import UUID, uuid4
@@ -35,8 +39,10 @@ from app.agents.drafting import length_problem, write_reply
 from app.agents.grounding import TimelineEvent, describe, verify_grounding
 from app.agents.investigator import investigate
 from app.agents.llm import Model, ModelFailedError
+from app.agents.phrases import allowed_phrases
 from app.agents.policy import looks_like_instructions, tier_triggers
-from app.approvals.content import content_hash
+from app.agents.waiting import is_processing
+from app.approvals.content import content_hash, payment_fingerprint
 from app.approvals.delivery import ReplyDelivery
 from app.approvals.execution import execute
 from app.correlation.state_machine import in_order
@@ -60,6 +66,8 @@ _DISPUTE_PERIOD = timedelta(days=30)
 class RunState(TypedDict, total=False):
     case_id: str
     diagnosis: dict[str, Any]
+    payment_fingerprint: str
+    """What was known about the payment when it was diagnosed."""
     draft: dict[str, Any]
     action_id: str
     attempts: int
@@ -67,6 +75,7 @@ class RunState(TypedDict, total=False):
     """Why the last draft was sent back. Empty once a draft passes."""
     failure: str | None
     """Why a person has to take over. Set only when the run cannot go on."""
+    is_too_early: bool
 
 
 type CaseGraph = CompiledStateGraph[RunState, None, RunState, RunState]
@@ -105,12 +114,12 @@ def build_graph(
     for name, step in steps.items():
         graph.add_node(name, _controlled(step))
     graph.add_edge(START, "investigate")
-    graph.add_conditional_edges("investigate", _unless_failed("draft"))
+    graph.add_conditional_edges("investigate", _after_investigate, ["draft", "hand_over", END])
     graph.add_conditional_edges("draft", _unless_failed("verify"))
     graph.add_conditional_edges("verify", _after_verify)
     graph.add_edge("propose", "approval_gate")
     graph.add_conditional_edges("approval_gate", _after_gate)
-    graph.add_edge("execute", END)
+    graph.add_conditional_edges("execute", _after_execute, ["investigate", END])
     graph.add_edge("hand_over", END)
     return graph.compile(checkpointer=checkpointer)
 
@@ -130,6 +139,12 @@ def _unless_failed(following: str) -> Callable[[RunState], str]:
     return route
 
 
+def _after_investigate(state: RunState) -> str:
+    if state["is_too_early"]:
+        return END
+    return "hand_over" if state.get("failure") else "draft"
+
+
 def _after_verify(state: RunState) -> Literal["propose", "draft", "hand_over"]:
     if state.get("failure"):
         return "hand_over"
@@ -138,6 +153,10 @@ def _after_verify(state: RunState) -> Literal["propose", "draft", "hand_over"]:
 
 def _after_gate(state: RunState) -> Literal["execute", "investigate"]:
     return "investigate" if state["problems"] else "execute"
+
+
+def _after_execute(state: RunState) -> str:
+    return "investigate" if state["problems"] else END
 
 
 class _Run:
@@ -156,9 +175,11 @@ class _Run:
     async def investigate(self, state: RunState) -> RunState:
         async with self._sessionmaker.begin() as session:
             file = await _load(session, state)
+            if is_processing(file.payment, datetime.now(UTC)):
+                return {"is_too_early": True}
             diagnosis = await investigate(file.payment, file.events)
             if diagnosis is None:
-                return {"failure": "the payment shows no conclusion yet"}
+                return {"is_too_early": False, "failure": "the payment shows no conclusion"}
             await audit.write(
                 session,
                 actor="agent:investigator",
@@ -168,9 +189,11 @@ class _Run:
             )
         result: RunState = {
             "diagnosis": diagnosis.model_dump(mode="json"),
+            "payment_fingerprint": payment_fingerprint(file.payment, file.events),
             "attempts": 0,
             "problems": state.get("problems", []),
             "failure": None,
+            "is_too_early": False,
         }
         if diagnosis.confidence < MIN_CONFIDENCE_TO_DRAFT:
             result["failure"] = "the diagnosis is too uncertain to draft from"
@@ -203,7 +226,9 @@ class _Run:
         async with self._sessionmaker.begin() as session:
             file = await _load(session, state)
             timeline: dict[str, TimelineEvent] = {str(event.id): event for event in file.events}
-            grounding = verify_grounding(draft, timeline)
+            grounding = verify_grounding(
+                draft, timeline, allowed_phrases(format_case_reference(file.case.number))
+            )
             problems = list(describe(grounding))
             if not grounding.claims:
                 problems.append("It states nothing that the timeline proves")
@@ -253,6 +278,8 @@ class _Run:
                 sentences=draft.model_dump(mode="json")["sentences"],
                 diagnosis=state["diagnosis"],
                 grounding_rate=Decimal(1),
+                # From the diagnosis, not from now: an event may have arrived since.
+                payment_fingerprint=state.get("payment_fingerprint"),
                 tier_triggers=[trigger.value for trigger in triggers],
             )
             session.add(action)
@@ -285,8 +312,8 @@ class _Run:
 
     async def execute(self, state: RunState) -> RunState:
         async with self._sessionmaker.begin() as session:
-            await execute(session, UUID(state["action_id"]), self._delivery)
-        return {}
+            is_sent = await execute(session, UUID(state["action_id"]), self._delivery)
+        return {"problems": [] if is_sent else ["The payment changed after the previous draft"]}
 
     async def hand_over(self, state: RunState) -> RunState:
         async with self._sessionmaker.begin() as session:
