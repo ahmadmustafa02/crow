@@ -36,16 +36,6 @@ async def sources(records: Records) -> AsyncIterator[httpx.AsyncClient]:
 
 
 @pytest.fixture
-async def sessionmaker(session: AsyncSession) -> async_sessionmaker[AsyncSession]:
-    """Sessions that commit into the test's own transaction, which is rolled back."""
-    return async_sessionmaker(
-        await session.connection(),
-        join_transaction_mode="create_savepoint",
-        expire_on_commit=False,
-    )
-
-
-@pytest.fixture
 def wallet(sources: httpx.AsyncClient, sessionmaker: async_sessionmaker[AsyncSession]) -> Poller:
     return Poller(WalletAdapter(sources, "http://sources.test/mock/wallet/ledger"), sessionmaker)
 

@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 
 from app.adapters.polling import Poller
 from app.adapters.registry import enabled_adapters
+from app.agents.runner import serve_cases
 from app.api import audit, cases, complaints, events, health, payments
 from app.api.errors import invalid_request
 from app.core.background import run_every
@@ -38,6 +39,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ("complaint link retry", retry_links, settings.link_retry_interval_seconds),
             )
         ]
+        background.append(
+            # ``serve_cases`` has its own loop. This one only starts it again if its
+            # database connection could not be opened.
+            asyncio.create_task(
+                run_every(
+                    settings.case_run_interval_seconds,
+                    partial(serve_cases, settings, sessionmaker),
+                    name="case run service",
+                )
+            )
+        )
         source_client = httpx.AsyncClient(timeout=settings.source_timeout_seconds)
         background += [
             asyncio.create_task(

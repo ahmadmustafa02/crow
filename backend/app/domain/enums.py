@@ -145,3 +145,44 @@ class DiagnosisLabel(StrEnum):
     CREDITED_LATE = "credited_late"
     DUPLICATE = "duplicate"
     NO_FAULT = "no_fault"
+
+
+class Role(StrEnum):
+    OFFICER = "officer"
+    """Operations Officer."""
+    SENIOR_APPROVER = "senior_approver"
+    COMPLIANCE_MANAGER = "compliance_manager"
+    ADMINISTRATOR = "administrator"
+
+
+class ActionStatus(StrEnum):
+    """Where a drafted reply is between being proposed and being sent."""
+
+    AWAITING_APPROVAL = "awaiting_approval"
+    AWAITING_SENIOR_APPROVAL = "awaiting_senior_approval"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    SENT = "sent"
+
+
+class ApprovalDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class RejectionReason(StrEnum):
+    WRONG_DIAGNOSIS = "wrong_diagnosis"
+    INACCURATE_FACTS = "inaccurate_facts"
+    INAPPROPRIATE_TONE = "inappropriate_tone"
+    MISSING_INFORMATION = "missing_information"
+    OTHER = "other"
+
+
+class TierTrigger(StrEnum):
+    """Why a drafted reply needs a second, senior approval."""
+
+    HIGH_VALUE = "high_value"
+    LOW_CONFIDENCE = "low_confidence"
+    REPEAT_DISPUTES = "repeat_disputes"
+    SEVERAL_LABELS = "several_labels"
+    FLAGGED_TEXT = "flagged_text"
