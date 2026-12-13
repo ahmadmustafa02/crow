@@ -12,7 +12,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import Environment, Settings, get_settings
 from app.db.session import get_session
@@ -55,6 +55,16 @@ async def session(migrated_database: str) -> AsyncIterator[AsyncSession]:
             yield session
         await transaction.rollback()
     await engine.dispose()
+
+
+@pytest.fixture
+async def sessionmaker(session: AsyncSession) -> async_sessionmaker[AsyncSession]:
+    """Sessions that commit into the test's own transaction, which is rolled back."""
+    return async_sessionmaker(
+        await session.connection(),
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+    )
 
 
 @pytest.fixture
