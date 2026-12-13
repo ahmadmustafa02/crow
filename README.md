@@ -14,7 +14,16 @@ without an explicit, audited human approval.
 | `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA |
 | `simulator/` | Multi-rail payment simulator with ground-truth labels (planned) |
 | `console/` | React and TypeScript operations console |
-| `infra/` | Docker Compose, reverse proxy and deployment configuration (planned) |
+| `infra/` | Caddy, the console image, the demo seed script and how to deploy |
+
+## Running it
+
+```sh
+cp .env.example .env && docker compose up -d --build && ./infra/seed.sh
+```
+
+Then open <http://localhost>. [`infra/README.md`](infra/README.md) covers the demo accounts and
+deploying to a server with HTTPS.
 
 ## Development
 
