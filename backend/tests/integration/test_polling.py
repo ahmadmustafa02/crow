@@ -11,7 +11,8 @@ from app.adapters.onelink import OneLinkAdapter
 from app.adapters.polling import Poller
 from app.adapters.wallet import WalletAdapter
 from app.correlation.sweep import flag_stuck
-from app.domain.enums import PaymentState
+from app.domain.enums import CaseStatus, PaymentState
+from app.mocks.complain import complaint_about
 from app.mocks.scenario import Records, stuck_transfer
 from app.mocks.server import create_app as create_sources
 from app.models import AuditEntry, Event, Payment, QuarantinedRecord
@@ -125,3 +126,17 @@ async def test_position_moves_on_only_after_a_successful_poll(
     assert asked[:2] == [None, None]
     assert asked[2] is not None
     assert datetime.fromisoformat(asked[2]) < datetime.now(UTC)
+
+
+async def test_demo_complaint_links_to_the_stuck_payment(
+    client: httpx.AsyncClient, wallet: Poller, onelink: Poller, records: Records
+) -> None:
+    await wallet.poll()
+    await onelink.poll()
+
+    response = await client.post("/complaints", json=complaint_about(records.wallet[0], at(120)))
+
+    assert response.status_code == 201
+    case = response.json()["case"]
+    assert case["status"] == CaseStatus.INVESTIGATING
+    assert case["link_score"] == "1.00"
