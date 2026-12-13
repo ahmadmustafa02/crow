@@ -1,8 +1,10 @@
 """The agent run of one case, as a LangGraph graph.
 
     investigate -> draft -> verify -> propose -> approval_gate -> execute
-                     ^        |                       |
-                     +--------+ not proved            +-> investigate, if rejected
+                     ^        |                       |              |
+                     +--------+ not proved            |              +-> investigate, if the
+                                                      |                  payment has changed
+                                                      +-> investigate, if rejected
 
 Any step that cannot go on leads to ``hand_over``, which gives the case to a person. If the
 payment is still being processed, ``investigate`` ends the run instead and the case stays
@@ -40,7 +42,7 @@ from app.agents.llm import Model, ModelFailedError
 from app.agents.phrases import allowed_phrases
 from app.agents.policy import looks_like_instructions, tier_triggers
 from app.agents.waiting import is_processing
-from app.approvals.content import content_hash
+from app.approvals.content import content_hash, payment_fingerprint
 from app.approvals.delivery import ReplyDelivery
 from app.approvals.execution import execute
 from app.correlation.state_machine import in_order
@@ -64,6 +66,8 @@ _DISPUTE_PERIOD = timedelta(days=30)
 class RunState(TypedDict, total=False):
     case_id: str
     diagnosis: dict[str, Any]
+    payment_fingerprint: str
+    """What was known about the payment when it was diagnosed."""
     draft: dict[str, Any]
     action_id: str
     attempts: int
@@ -115,7 +119,7 @@ def build_graph(
     graph.add_conditional_edges("verify", _after_verify)
     graph.add_edge("propose", "approval_gate")
     graph.add_conditional_edges("approval_gate", _after_gate)
-    graph.add_edge("execute", END)
+    graph.add_conditional_edges("execute", _after_execute, ["investigate", END])
     graph.add_edge("hand_over", END)
     return graph.compile(checkpointer=checkpointer)
 
@@ -151,6 +155,10 @@ def _after_gate(state: RunState) -> Literal["execute", "investigate"]:
     return "investigate" if state["problems"] else "execute"
 
 
+def _after_execute(state: RunState) -> str:
+    return "investigate" if state["problems"] else END
+
+
 class _Run:
     """The steps. Each takes the state and returns the parts of it that changed."""
 
@@ -181,6 +189,7 @@ class _Run:
             )
         result: RunState = {
             "diagnosis": diagnosis.model_dump(mode="json"),
+            "payment_fingerprint": payment_fingerprint(file.payment, file.events),
             "attempts": 0,
             "problems": state.get("problems", []),
             "failure": None,
@@ -269,6 +278,8 @@ class _Run:
                 sentences=draft.model_dump(mode="json")["sentences"],
                 diagnosis=state["diagnosis"],
                 grounding_rate=Decimal(1),
+                # From the diagnosis, not from now: an event may have arrived since.
+                payment_fingerprint=state.get("payment_fingerprint"),
                 tier_triggers=[trigger.value for trigger in triggers],
             )
             session.add(action)
@@ -301,8 +312,8 @@ class _Run:
 
     async def execute(self, state: RunState) -> RunState:
         async with self._sessionmaker.begin() as session:
-            await execute(session, UUID(state["action_id"]), self._delivery)
-        return {}
+            is_sent = await execute(session, UUID(state["action_id"]), self._delivery)
+        return {"problems": [] if is_sent else ["The payment changed after the previous draft"]}
 
     async def hand_over(self, state: RunState) -> RunState:
         async with self._sessionmaker.begin() as session:

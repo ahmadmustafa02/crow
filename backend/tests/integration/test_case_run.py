@@ -31,6 +31,7 @@ from app.approvals.service import (
 from app.cases.intake import register
 from app.core.config import Environment, Settings
 from app.correlation.ingest import ingest
+from app.correlation.sweep import flag_stuck
 from app.correlation.timeline import load_events
 from app.domain.enums import (
     ActionStatus,
@@ -298,6 +299,78 @@ async def test_text_that_instructs_the_ai_needs_a_senior_approval(desk: Desk) ->
     await desk.run()
 
     assert (await desk.action()).tier_triggers == ["flagged_text"]
+
+
+async def test_approved_reply_is_written_again_if_the_payment_changed(desk: Desk) -> None:
+    await desk.open_case()
+    await desk.run()
+    old = await desk.action()
+    await ingest(desk.session, [event_in(EventType.CREDITED, 40)])
+    await approve(desk.session, old.id, OFFICER, old.content_hash)
+
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+
+    assert desk.outbox.sent == []
+    await desk.session.refresh(old)
+    assert old.status is ActionStatus.SUPERSEDED
+    new = await desk.action()
+    assert new.id != old.id
+    assert "HBL credited it at 2:40 pm" in new.content
+    assert "draft.superseded" in await desk.audited()
+
+    await approve(desk.session, new.id, OFFICER, new.content_hash)
+    assert await desk.run() is CaseStatus.RESOLVED
+    assert desk.outbox.sent == [new.content]
+
+
+async def test_both_approvals_are_needed_again_after_a_change(desk: Desk) -> None:
+    await desk.open_case(amount=128_500)
+    await desk.run()
+    old = await desk.action()
+    await approve(desk.session, old.id, OFFICER, old.content_hash)
+    await ingest(desk.session, [event_in(EventType.REVERSED, 40, amount=Decimal(128_500))])
+    await approve(desk.session, old.id, SENIOR, old.content_hash)
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+    new = await desk.action()
+
+    await approve(desk.session, new.id, OFFICER, new.content_hash)
+
+    assert await desk.run() is CaseStatus.AWAITING_SENIOR_APPROVAL
+    assert desk.outbox.sent == []
+
+
+async def test_payment_found_to_be_a_duplicate_stops_the_reply(desk: Desk) -> None:
+    await desk.open_case()
+    await desk.run()
+    action = await desk.action()
+    second = event_in(EventType.DEBITED, 5, rrn="634412349999", stan="009999")
+    await ingest(desk.session, [second])
+    await approve(desk.session, action.id, OFFICER, action.content_hash)
+
+    # No reply about a duplicate exists yet, so a person takes over.
+    assert await desk.run() is CaseStatus.MANUAL_HANDLING
+    assert desk.outbox.sent == []
+
+
+async def test_reply_from_before_fingerprints_is_written_again(desk: Desk) -> None:
+    await desk.open_case()
+    await desk.run()
+    action = await desk.action()
+    action.payment_fingerprint = None
+    await approve(desk.session, action.id, OFFICER, action.content_hash)
+
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+    assert desk.outbox.sent == []
+
+
+async def test_flagging_the_payment_as_stuck_changes_nothing(desk: Desk) -> None:
+    await desk.open_case()
+    await desk.run()
+    action = await desk.action()
+    assert await flag_stuck(desk.session, datetime.now(UTC)) == 1
+    await approve(desk.session, action.id, OFFICER, action.content_hash)
+
+    assert await desk.run() is CaseStatus.RESOLVED
 
 
 async def _open_case_on_a_fresh_payment(desk: Desk, *types: EventType) -> None:
