@@ -1,9 +1,11 @@
 """Application settings, read from the environment (prefix ``CROW_``) or a local ``.env``."""
 
+import secrets
 from enum import StrEnum
 from functools import lru_cache
+from typing import Self
 
-from pydantic import Field, HttpUrl, PostgresDsn
+from pydantic import Field, HttpUrl, PostgresDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,12 +32,25 @@ class Settings(BaseSettings):
 
     case_run_interval_seconds: float = Field(default=2, gt=0)
 
+    # Signs access tokens. The default changes on every start, which only means that the
+    # console fetches a new token. It does not work for several processes side by side.
+    token_secret: SecretStr = Field(
+        default_factory=lambda: SecretStr(secrets.token_urlsafe(32)), min_length=32
+    )
+
     # A source without an address is not polled.
     wallet_url: HttpUrl | None = None
     onelink_url: HttpUrl | None = None
     raast_url: HttpUrl | None = None
     source_poll_interval_seconds: float = Field(default=15, gt=0)
     source_timeout_seconds: float = Field(default=10, gt=0)
+
+    @model_validator(mode="after")
+    def _has_own_secret_in_production(self) -> Self:
+        is_set = "token_secret" in self.model_fields_set
+        if self.environment is Environment.PRODUCTION and not is_set:
+            raise ValueError("CROW_TOKEN_SECRET must be set in production")
+        return self
 
 
 @lru_cache

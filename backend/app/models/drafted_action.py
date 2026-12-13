@@ -72,7 +72,7 @@ class Approval(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     action_id: Mapped[UUID] = mapped_column(ForeignKey("drafted_actions.id"))
-    approver_id: Mapped[UUID]
+    approver_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     decision: Mapped[ApprovalDecision] = mapped_column(
         enum_column(ApprovalDecision, "approval_decision")
     )

@@ -37,6 +37,21 @@ service starts; Alembic only creates the schema.
 
 Replies are written by a mock provider that fills templates, and nothing is really sent.
 
+## Signing in
+
+There is no default account. Add one, which asks for a password of at least 12 characters with
+a letter and a digit:
+
+```sh
+uv run python -m app.auth.add_user hira.javed@kestrelpay.example "Hira Javed" officer
+```
+
+`POST /auth/sign-in` returns an access token for the `Authorization: Bearer` header, valid for
+5 minutes, and sets a cookie that `POST /auth/refresh` uses to issue the next one. Who may call
+what is listed in `app/api/access.py`; a new endpoint is refused until it is added there.
+
+`/events` and `/complaints` are called by other systems and have no access control yet.
+
 ## Migrations
 
 Change the models in `app/models`, then generate and review a migration:
@@ -82,5 +97,6 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
 | `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
 | `app/approvals` | Records decisions on drafted replies and sends the approved ones |
+| `app/auth` | Staff accounts, sign-in, sessions and what each role may do |
 | `app/audit` | Hash-chained audit log; `audit.write()` records every state change |
 | `migrations/` | Alembic migrations |

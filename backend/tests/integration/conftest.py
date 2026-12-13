@@ -6,17 +6,25 @@ back, so tests never see each other's rows.
 """
 
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.auth.tokens import issue_access_token
 from app.core.config import Environment, Settings, get_settings
 from app.db.session import get_session
+from app.domain.enums import Role
 from app.main import create_app
+from app.models import User, UserSession
+from tests.factories import user as make_user
+
+type SignInAs = Callable[[AsyncClient, User], Awaitable[None]]
 
 TEST_DATABASE_URL_ENV = "CROW_TEST_DATABASE_URL"
 
@@ -68,9 +76,42 @@ async def sessionmaker(session: AsyncSession) -> async_sessionmaker[AsyncSession
 
 
 @pytest.fixture
-async def client(migrated_database: str, session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    """An API client whose requests share the test's rolled-back session."""
+def app(migrated_database: str, sessionmaker: async_sessionmaker[AsyncSession]) -> FastAPI:
+    """The API, committing into the test's own transaction."""
     app = create_app(Settings(environment=Environment.TEST, database_url=migrated_database))
+    app.state.sessionmaker = sessionmaker
+    return app
+
+
+@pytest.fixture
+async def visitor(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """An API client that is not signed in."""
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+@pytest.fixture
+def sign_in_as(app: FastAPI, session: AsyncSession) -> SignInAs:
+    """Give a client someone's access token, skipping the password."""
+
+    async def sign_in(client: AsyncClient, user: User) -> None:
+        running = UserSession(user_id=user.id, refresh_token_hash=uuid4().hex * 2)
+        session.add(user)
+        await session.flush()
+        session.add(running)
+        await session.flush()
+        token = issue_access_token(running.id, app.state.token_secret)
+        client.headers["Authorization"] = f"Bearer {token}"
+
+    return sign_in
+
+
+@pytest.fixture
+async def client(
+    app: FastAPI, session: AsyncSession, sign_in_as: SignInAs
+) -> AsyncIterator[AsyncClient]:
+    """A signed-in officer's API client whose requests share the test's rolled-back session."""
     app.dependency_overrides[get_session] = lambda: session
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        await sign_in_as(client, make_user(Role.OFFICER))
         yield client

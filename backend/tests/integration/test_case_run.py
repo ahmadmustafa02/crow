@@ -40,6 +40,7 @@ from app.domain.enums import (
 )
 from app.models import AuditEntry, Case, DraftedAction
 from tests.factories import complaint_in, event_in
+from tests.factories import user as make_user
 
 pytestmark = pytest.mark.integration
 
@@ -48,12 +49,8 @@ type Sessions = async_sessionmaker[AsyncSession]
 TONE = RejectionReason.INAPPROPRIATE_TONE
 
 
-def _person(role: Role) -> Approver:
-    return Approver(uuid4(), role)
-
-
-OFFICER = _person(Role.OFFICER)
-SENIOR = _person(Role.SENIOR_APPROVER)
+OFFICER = Approver(uuid4(), Role.OFFICER)
+SENIOR = Approver(uuid4(), Role.SENIOR_APPROVER)
 
 
 class Outbox:
@@ -90,6 +87,13 @@ class Desk:
         fields = paid | {"channel": ComplaintChannel.WHATSAPP} | complaint
         self.case = (await register(self.session, complaint_in(**fields))).case
         assert self.case.status is CaseStatus.INVESTIGATING
+
+    async def person(self, role: Role) -> Approver:
+        """Someone new."""
+        user = make_user(role)
+        self.session.add(user)
+        await self.session.flush()
+        return Approver(user.id, role)
 
     async def run(self) -> CaseStatus:
         await advance_cases(self.sessionmaker, self.graph)
@@ -129,7 +133,9 @@ async def checkpoint_settings(migrated_database: str) -> Settings:
 
 
 @pytest.fixture
-def desk(session: AsyncSession, sessionmaker: Sessions) -> Desk:
+async def desk(session: AsyncSession, sessionmaker: Sessions) -> Desk:
+    session.add_all(make_user(person.role, id=person.id) for person in (OFFICER, SENIOR))
+    await session.flush()
     return Desk(session, sessionmaker)
 
 
@@ -208,11 +214,11 @@ async def test_large_payment_needs_a_second_senior_approval(desk: Desk) -> None:
 
     assert await desk.run() is CaseStatus.AWAITING_SENIOR_APPROVAL
     assert desk.outbox.sent == []
-    for person in (SENIOR, _person(Role.OFFICER)):
+    for person in (SENIOR, await desk.person(Role.OFFICER)):
         with pytest.raises(NotAllowedError):
             await approve(desk.session, action.id, person, action.content_hash)
 
-    second = _person(Role.SENIOR_APPROVER)
+    second = await desk.person(Role.SENIOR_APPROVER)
     await approve(desk.session, action.id, second, action.content_hash)
     assert await desk.run() is CaseStatus.RESOLVED
     assert len(desk.outbox.sent) == 1
@@ -223,11 +229,12 @@ async def test_other_roles_cannot_decide(desk: Desk, role: Role) -> None:
     await desk.open_case()
     await desk.run()
     action = await desk.action()
+    person = await desk.person(role)
 
     with pytest.raises(NotAllowedError):
-        await approve(desk.session, action.id, _person(role), action.content_hash)
+        await approve(desk.session, action.id, person, action.content_hash)
     with pytest.raises(NotAllowedError):
-        await reject(desk.session, action.id, _person(role), action.content_hash, reason=TONE)
+        await reject(desk.session, action.id, person, action.content_hash, reason=TONE)
 
 
 async def test_decided_reply_cannot_be_decided_again(desk: Desk) -> None:

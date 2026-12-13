@@ -8,6 +8,7 @@ from app.models.event import Event
 from app.models.link_candidate import LinkCandidate
 from app.models.payment import Payment
 from app.models.quarantined_record import QuarantinedRecord
+from app.models.user import User, UserSession
 
 __all__ = [
     "Approval",
@@ -19,4 +20,6 @@ __all__ = [
     "LinkCandidate",
     "Payment",
     "QuarantinedRecord",
+    "User",
+    "UserSession",
 ]

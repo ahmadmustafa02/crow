@@ -1,0 +1,69 @@
+"""Who may call which endpoint.
+
+Every router except ``health`` is included with :func:`authorise`, and each of its endpoints
+is listed here. One that is missing is refused, so forgetting it cannot leave it open.
+"""
+
+from collections.abc import Callable
+from typing import Annotated, Any
+
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from app.api import audit, auth, cases, complaints, drafts, events, payments
+from app.auth.permissions import PERMISSIONS, Permission
+from app.auth.sessions import find_active_user
+from app.auth.tokens import read_access_token
+from app.db.session import SessionDep
+
+PUBLIC: frozenset[Callable[..., Any]] = frozenset(
+    {
+        auth.sign_in,
+        auth.refresh,
+        auth.sign_out,
+        # TODO(Saad): called by other systems, not by people. The specification asks for
+        # an HMAC signature on them; until then anyone who can reach the API can use them.
+        events.ingest_event,
+        events.ingest_batch,
+        complaints.register_complaint,
+    }
+)
+
+NEEDS: dict[Callable[..., Any], Permission] = {
+    audit.verify_chain: Permission.VERIFY_AUDIT,
+    audit.list_case_entries: Permission.READ_CASES,
+    cases.get_case: Permission.READ_CASES,
+    cases.get_baseline: Permission.READ_CASES,
+    payments.get_timeline: Permission.READ_CASES,
+    drafts.list_drafts: Permission.READ_CASES,
+    drafts.approve_draft: Permission.DECIDE_REPLIES,
+    drafts.reject_draft: Permission.DECIDE_REPLIES,
+}
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+async def authorise(
+    request: Request,
+    session: SessionDep,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> None:
+    """Let the request through if its user's role allows it, and remember the user."""
+    endpoint = request.scope["endpoint"]
+    if endpoint in PUBLIC:
+        return
+    session_id = (
+        read_access_token(credentials.credentials, request.app.state.token_secret)
+        if credentials
+        else None
+    )
+    user = await find_active_user(session, session_id) if session_id else None
+    if user is None:
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            detail="sign in first",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if NEEDS.get(endpoint) not in PERMISSIONS[user.role]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="your role cannot do this")
+    request.state.user = user
