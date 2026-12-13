@@ -10,15 +10,17 @@ class Permission(StrEnum):
     """Cases, their payments and timelines, drafted replies and audit entries."""
     DECIDE_REPLIES = "decide_replies"
     VERIFY_AUDIT = "verify_audit"
+    EXPORT_EVIDENCE = "export_evidence"
 
 
-_OFFICER = frozenset({Permission.READ_CASES, Permission.DECIDE_REPLIES, Permission.VERIFY_AUDIT})
+_READER = frozenset({Permission.READ_CASES, Permission.VERIFY_AUDIT, Permission.EXPORT_EVIDENCE})
+_OFFICER = _READER | {Permission.DECIDE_REPLIES}
 
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.OFFICER: _OFFICER,
     # The second approval is decided per reply, in ``app.approvals.service``.
     Role.SENIOR_APPROVER: _OFFICER,
-    Role.COMPLIANCE_MANAGER: frozenset({Permission.READ_CASES, Permission.VERIFY_AUDIT}),
+    Role.COMPLIANCE_MANAGER: _READER,
     # Runs the platform, and has no access to what is in a case.
     Role.ADMINISTRATOR: frozenset({Permission.VERIFY_AUDIT}),
 }

@@ -11,6 +11,8 @@ from app.investigation.baseline import classify
 from app.models import Event, Payment
 from app.schemas.diagnosis import Diagnosis
 
+RULE_BASELINE = "rule_baseline"
+
 # Not a measurement. Rules have no confidence; this only lets a run continue past the
 # limits in BR-21 and BR-7. ``source`` tells the reader where the label came from.
 _PLACEHOLDER_CONFIDENCE = Decimal("0.90")
@@ -25,5 +27,5 @@ async def investigate(payment: Payment, events: list[Event]) -> Diagnosis | None
         labels=(baseline.label,),
         confidence=_PLACEHOLDER_CONFIDENCE,
         event_ids=baseline.event_ids,
-        source="rule_baseline",
+        source=RULE_BASELINE,
     )

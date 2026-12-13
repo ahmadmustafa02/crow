@@ -23,6 +23,7 @@ from app.domain.enums import Role
 from app.main import create_app
 from app.models import User, UserSession
 from tests.factories import user as make_user
+from tests.integration.api_desk import ApiDesk
 
 type SignInAs = Callable[[AsyncClient, User], Awaitable[None]]
 
@@ -115,3 +116,11 @@ async def client(
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         await sign_in_as(client, make_user(Role.OFFICER))
         yield client
+
+
+@pytest.fixture
+async def api_desk(
+    visitor: AsyncClient, sessionmaker: async_sessionmaker[AsyncSession], sign_in_as: SignInAs
+) -> ApiDesk:
+    await sign_in_as(visitor, make_user(Role.OFFICER))
+    return ApiDesk(visitor, sessionmaker)

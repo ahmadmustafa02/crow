@@ -52,6 +52,15 @@ what is listed in `app/api/access.py`; a new endpoint is refused until it is add
 
 `/events` and `/complaints` are called by other systems and have no access control yet.
 
+## Evidence packs
+
+`POST /cases/{id}/evidence-packs` exports a case as a PDF, stores it and writes its SHA-256 to
+the audit log. `GET /evidence-packs/{id}` downloads exactly that file. Accounts, phone numbers
+and CNICs are masked; names a customer wrote in a message are not.
+
+The packs are not digitally signed yet, and say so on every page. Urdu script is printed as
+`[not printable]`, because the PDF's built-in fonts do not cover it.
+
 ## Migrations
 
 Change the models in `app/models`, then generate and review a migration:
@@ -96,6 +105,7 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
 | `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
+| `app/evidence` | Exports a case as a PDF with personal details masked |
 | `app/approvals` | Records decisions on drafted replies and sends the approved ones |
 | `app/auth` | Staff accounts, sign-in, sessions and what each role may do |
 | `app/audit` | Hash-chained audit log; `audit.write()` records every state change |

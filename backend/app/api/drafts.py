@@ -5,10 +5,11 @@ from contextlib import contextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.current_user import CurrentUserDep
 from app.approvals import service
 from app.approvals.service import Approver
 from app.db.session import SessionDep
@@ -30,8 +31,7 @@ _REFUSALS: dict[int | str, dict[str, str]] = {
 }
 
 
-def _approver(request: Request) -> Approver:
-    user: User = request.state.user
+def _approver(user: CurrentUserDep) -> Approver:
     return Approver(user.id, user.role)
 
 
