@@ -11,6 +11,7 @@ class Permission(StrEnum):
     DECIDE_REPLIES = "decide_replies"
     VERIFY_AUDIT = "verify_audit"
     EXPORT_EVIDENCE = "export_evidence"
+    READ_ANALYTICS = "read_analytics"
 
 
 _READER = frozenset({Permission.READ_CASES, Permission.VERIFY_AUDIT, Permission.EXPORT_EVIDENCE})
@@ -19,8 +20,8 @@ _OFFICER = _READER | {Permission.DECIDE_REPLIES}
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.OFFICER: _OFFICER,
     # The second approval is decided per reply, in ``app.approvals.service``.
-    Role.SENIOR_APPROVER: _OFFICER,
-    Role.COMPLIANCE_MANAGER: _READER,
+    Role.SENIOR_APPROVER: _OFFICER | {Permission.READ_ANALYTICS},
+    Role.COMPLIANCE_MANAGER: _READER | {Permission.READ_ANALYTICS},
     # Runs the platform, and has no access to what is in a case.
     Role.ADMINISTRATOR: frozenset({Permission.VERIFY_AUDIT}),
 }

@@ -29,6 +29,7 @@ READS = Permission.READ_CASES
 DECIDES = Permission.DECIDE_REPLIES
 VERIFIES = Permission.VERIFY_AUDIT
 EXPORTS = Permission.EXPORT_EVIDENCE
+ANALYSES = Permission.READ_ANALYTICS
 
 PROBES = {"GET /healthz", "GET /readyz"}
 OPEN = {
@@ -40,6 +41,7 @@ OPEN = {
     "POST /complaints",
 }
 PROTECTED = {
+    "GET /analytics": ANALYSES,
     "GET /audit/verify": VERIFIES,
     "GET /cases": READS,
     "GET /cases/{case_id}": READS,
@@ -243,8 +245,8 @@ async def test_roles_reach_only_what_they_may(
 def test_permission_matrix() -> None:
     assert {
         Role.OFFICER: {READS, DECIDES, VERIFIES, EXPORTS},
-        Role.SENIOR_APPROVER: {READS, DECIDES, VERIFIES, EXPORTS},
-        Role.COMPLIANCE_MANAGER: {READS, VERIFIES, EXPORTS},
+        Role.SENIOR_APPROVER: {READS, DECIDES, VERIFIES, EXPORTS, ANALYSES},
+        Role.COMPLIANCE_MANAGER: {READS, VERIFIES, EXPORTS, ANALYSES},
         Role.ADMINISTRATOR: {VERIFIES},
     } == PERMISSIONS
 
