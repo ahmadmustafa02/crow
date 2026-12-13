@@ -28,6 +28,23 @@ uv run python -m app.mocks.complain    # once the API has polled; prints the new
 Start from an empty database: restarting the mock sources moves the transfer's times, but
 records already stored are never changed.
 
+## Simulated traffic
+
+The simulator makes payments on the wallet, 1LINK and Raast with known failures (stuck,
+reversed, duplicate charge, credited late) and complaints about them, including decoys about
+payments that went through. Records pass through the real adapters, so Crow receives exactly
+what live sources would send.
+
+```sh
+uv run crow-sim run --seed 20261020 --n 5000             # sends to http://localhost:8000
+uv run crow-sim run --seed 20261020 --n 5000 --dry-run   # only writes the files
+```
+
+Each run is written to `sim-runs/seed-<seed>/`: `events.jsonl`, `complaints.jsonl` and
+`labels.csv`, the true label of every payment for scoring the investigator. The same seed
+always gives the same files, and sending a run twice changes nothing. Payments start on
+20 October 2026 unless `--start` says otherwise; a run may not end in the future.
+
 ## Agent runs
 
 Each linked case runs as a LangGraph graph (`app/agents/graph.py`) that stops until a person
@@ -101,6 +118,7 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/schemas` | Pydantic models (the API and inter-module contract) |
 | `app/adapters` | Reads the payment sources and normalises their records into events |
 | `app/mocks` | Stand-ins for those sources, run as a separate application |
+| `app/simulator` | Seeded payment traffic with known failures and its true labels (`crow-sim`) |
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
