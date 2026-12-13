@@ -43,7 +43,10 @@ PROTECTED = {
     "GET /cases/{case_id}": READS,
     "GET /cases/{case_id}/audit": READS,
     "GET /cases/{case_id}/baseline": READS,
+    "GET /cases/{case_id}/drafts": READS,
     "GET /payments/{payment_id}/timeline": READS,
+    "POST /drafts/{draft_id}/approve": DECIDES,
+    "POST /drafts/{draft_id}/reject": DECIDES,
 }
 
 type SignIn = Callable[..., Awaitable[Response]]

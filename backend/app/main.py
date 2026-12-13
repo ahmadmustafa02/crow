@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from app.adapters.polling import Poller
 from app.adapters.registry import enabled_adapters
 from app.agents.runner import serve_cases
-from app.api import audit, auth, cases, complaints, events, health, payments
+from app.api import audit, auth, cases, complaints, drafts, events, health, payments
 from app.api.access import authorise
 from app.api.errors import invalid_request
 from app.core.background import run_every
@@ -77,6 +77,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.has_secure_cookies = settings.environment is Environment.PRODUCTION
     # No access check: it needs the database, and the liveness probe must work without one.
     app.include_router(health.router)
-    for module in (auth, audit, events, payments, complaints, cases):
+    for module in (auth, audit, events, payments, complaints, cases, drafts):
         app.include_router(module.router, dependencies=[Depends(authorise)])
     return app

@@ -10,7 +10,7 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.api import audit, auth, cases, complaints, events, payments
+from app.api import audit, auth, cases, complaints, drafts, events, payments
 from app.auth.permissions import PERMISSIONS, Permission
 from app.auth.sessions import find_active_user
 from app.auth.tokens import read_access_token
@@ -35,6 +35,9 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     cases.get_case: Permission.READ_CASES,
     cases.get_baseline: Permission.READ_CASES,
     payments.get_timeline: Permission.READ_CASES,
+    drafts.list_drafts: Permission.READ_CASES,
+    drafts.approve_draft: Permission.DECIDE_REPLIES,
+    drafts.reject_draft: Permission.DECIDE_REPLIES,
 }
 
 _bearer = HTTPBearer(auto_error=False)
