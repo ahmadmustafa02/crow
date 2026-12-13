@@ -19,6 +19,9 @@ dependencies = [
     "uvicorn[standard]>=0.56",
 ]
 
+[project.scripts]
+crow-sim = "app.simulator.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
