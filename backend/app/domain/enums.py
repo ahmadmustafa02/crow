@@ -145,3 +145,13 @@ class DiagnosisLabel(StrEnum):
     CREDITED_LATE = "credited_late"
     DUPLICATE = "duplicate"
     NO_FAULT = "no_fault"
+
+
+class TierTrigger(StrEnum):
+    """Why a drafted reply needs a second, senior approval."""
+
+    HIGH_VALUE = "high_value"
+    LOW_CONFIDENCE = "low_confidence"
+    REPEAT_DISPUTES = "repeat_disputes"
+    SEVERAL_LABELS = "several_labels"
+    FLAGGED_TEXT = "flagged_text"
