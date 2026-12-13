@@ -30,6 +30,11 @@ class Payment(TimestampMixin, Base):
     is_stuck: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     is_duplicate: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     has_amount_mismatch: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    has_anomaly: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
+    outcome_due_at: Mapped[datetime | None] = mapped_column(
+        utc_timestamp(),
+        comment="When the payment becomes stuck if nothing changes. Null once it has an outcome.",
+    )
     first_event_at: Mapped[datetime] = mapped_column(utc_timestamp())
     last_event_at: Mapped[datetime] = mapped_column(utc_timestamp())
 
@@ -39,10 +44,12 @@ class Payment(TimestampMixin, Base):
         Index(None, "rrn"),
         Index(None, "stan"),
         Index(None, "sender_account", "first_event_at"),
-        # Serves the stuck-payment sweep, which only looks at open payments.
+        Index(None, "end_to_end_id"),
+        Index(None, "first_event_at"),
+        # Serves the stuck-payment sweep, which only looks at payments not yet flagged.
         Index(
-            "ix_payments_open_first_event_at",
-            "first_event_at",
-            postgresql_where=text("state IN ('sent', 'in_transit')"),
+            "ix_payments_unflagged_outcome_due_at",
+            "outcome_due_at",
+            postgresql_where=text("outcome_due_at IS NOT NULL AND NOT is_stuck"),
         ),
     )

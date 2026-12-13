@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -27,6 +27,7 @@ class Complaint(Base):
     text: Mapped[str] = mapped_column(Text)
     amount: Mapped[Decimal | None] = mapped_column(Numeric(15, 2))
     transaction_at: Mapped[datetime | None] = mapped_column(utc_timestamp())
+    transaction_date: Mapped[date | None]
     sender_account: Mapped[str | None] = mapped_column(String(34))
     beneficiary_account: Mapped[str | None] = mapped_column(String(34))
     counterparty_institution: Mapped[str | None] = mapped_column(String(32))

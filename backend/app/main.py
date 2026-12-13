@@ -4,13 +4,20 @@ There is deliberately no module-level ``app``: importing this module must not re
 the environment or open connections.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
-from app.api import audit, health
+from app.api import audit, cases, complaints, events, health, payments
+from app.api.errors import invalid_request
+from app.core.background import run_every
 from app.core.config import Settings, get_settings
+from app.correlation.linking import retry_links
+from app.correlation.sweep import sweep_stuck
 from app.db.session import create_engine, create_sessionmaker
 
 
@@ -20,13 +27,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(settings)
-        app.state.sessionmaker = create_sessionmaker(engine)
+        app.state.sessionmaker = sessionmaker = create_sessionmaker(engine)
+        background = [
+            asyncio.create_task(run_every(interval, partial(job, sessionmaker), name=name))
+            for name, job, interval in (
+                ("stuck-payment sweep", sweep_stuck, settings.stuck_sweep_interval_seconds),
+                ("complaint link retry", retry_links, settings.link_retry_interval_seconds),
+            )
+        ]
         try:
             yield
         finally:
+            for task in background:
+                task.cancel()
+            await asyncio.gather(*background, return_exceptions=True)
             await engine.dispose()
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
+    app.exception_handler(RequestValidationError)(invalid_request)
     app.include_router(health.router)
     app.include_router(audit.router)
+    app.include_router(events.router)
+    app.include_router(payments.router)
+    app.include_router(complaints.router)
+    app.include_router(cases.router)
     return app

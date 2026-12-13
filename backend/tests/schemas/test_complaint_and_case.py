@@ -36,6 +36,13 @@ def test_complaint_timestamps_must_not_be_in_the_future(field: str) -> None:
         ComplaintIn.model_validate(_complaint(**{field: future}))
 
 
+def test_complaint_states_a_time_or_a_day_but_not_both() -> None:
+    stated = {"transaction_at": "2026-12-10T09:00:00Z", "transaction_date": "2026-12-10"}
+
+    with pytest.raises(ValidationError, match="not both"):
+        ComplaintIn.model_validate(_complaint(**stated))
+
+
 def test_case_reference_is_zero_padded() -> None:
     assert format_case_reference(123) == "CRW-000123"
 

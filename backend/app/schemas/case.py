@@ -1,16 +1,13 @@
 """Cases: the unit of work an officer handles, opened for one or more complaints."""
 
-from decimal import Decimal
-from typing import Annotated
 from uuid import UUID
 
 from pydantic import Field, computed_field
 
-from app.domain.enums import CaseStatus, SlaCategory
-from app.domain.types import UtcDatetime
+from app.domain.enums import CaseStatus, LinkSignal, SlaCategory
+from app.domain.types import Score, UtcDatetime
 from app.schemas.base import ReadModel
-
-LinkScore = Annotated[Decimal, Field(ge=0, le=1, max_digits=3, decimal_places=2)]
+from app.schemas.complaint import Complaint
 
 
 def format_case_reference(number: int) -> str:
@@ -26,7 +23,7 @@ class Case(ReadModel):
     received_at: UtcDatetime
     deadline_at: UtcDatetime | None
     payment_id: UUID | None
-    link_score: LinkScore | None
+    link_score: Score | None
     closed_at: UtcDatetime | None
     created_at: UtcDatetime
     updated_at: UtcDatetime
@@ -35,3 +32,24 @@ class Case(ReadModel):
     @property
     def reference(self) -> str:
         return format_case_reference(self.number)
+
+
+class LinkCandidate(ReadModel):
+    payment_id: UUID
+    score: Score
+    signals: list[LinkSignal] = Field(description="The details that agreed.")
+
+
+class CaseDetail(Case):
+    complaints: list[Complaint]
+    link_candidates: list[LinkCandidate] = Field(
+        description="Payments the complaints could be about, best first."
+    )
+
+
+class RegisteredComplaint(ReadModel):
+    complaint: Complaint
+    case: Case
+    is_new: bool = Field(
+        description="False when this complaint had already been submitted; nothing changed."
+    )

@@ -49,10 +49,11 @@ class EventType(StrEnum):
 class PaymentState(StrEnum):
     """Lifecycle state of a correlated payment.
 
-    Allowed transitions: ``sent -> in_transit``, ``sent -> credited`` (wallet rail only),
-    ``in_transit -> credited | failed | reversed`` and ``failed -> reversed``. Any other
-    transition is held as an anomaly rather than applied. Conditions that can hold in
-    any state (stuck, duplicate, amount mismatch) are flags on the payment, not states.
+    Allowed transitions: ``sent -> in_transit``, ``in_transit -> credited | failed |
+    reversed`` and ``failed -> reversed``. Wallet transfers have no switch leg, so they may
+    also go straight from ``sent`` to any outcome. Any other transition is held as an
+    anomaly rather than applied. Conditions that can hold in any state (stuck, duplicate,
+    amount mismatch) are flags on the payment, not states.
     """
 
     SENT = "sent"
@@ -69,6 +70,34 @@ class PaymentState(StrEnum):
 _TERMINAL_PAYMENT_STATES = frozenset(
     {PaymentState.CREDITED, PaymentState.FAILED, PaymentState.REVERSED}
 )
+
+
+class CorrelationOutcome(StrEnum):
+    """What correlation did with an event."""
+
+    NEW_TIMELINE = "new_timeline"
+    ATTACHED = "attached"
+    IN_REVIEW = "in_review"
+    """Plausibly part of a known payment, but a person has to confirm it."""
+
+
+class CorrelationSignal(StrEnum):
+    """A field on which an event and a payment can agree."""
+
+    REFERENCE = "reference"
+    AMOUNT = "amount"
+    ACCOUNT = "account"
+    TIME_WINDOW = "time_window"
+
+
+class LinkSignal(StrEnum):
+    """A detail on which a complaint and a payment can agree."""
+
+    AMOUNT = "amount"
+    ACCOUNT = "account"
+    TIME = "time"
+    INSTITUTION = "institution"
+    REFERENCE = "reference"
 
 
 class ComplaintChannel(StrEnum):
