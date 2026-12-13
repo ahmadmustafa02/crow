@@ -5,6 +5,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel
 
+from app.agents import phrases
 from app.agents.llm import Message, ModelFailedError
 from app.domain.enums import DiagnosisLabel, EventType
 
@@ -20,19 +21,19 @@ _FACTS = {
 _TOLD = {
     DiagnosisLabel.STUCK: (
         (EventType.DEBITED, EventType.FORWARDED, EventType.TIMED_OUT, EventType.FAILED),
-        "We are following this up and will write to you again.",
+        phrases.FOLLOWING_UP,
     ),
     DiagnosisLabel.REVERSED: (
         (EventType.DEBITED, EventType.REVERSED),
-        "Please contact us if you cannot see it.",
+        phrases.CONTACT_US,
     ),
     DiagnosisLabel.CREDITED_LATE: (
         (EventType.DEBITED, EventType.CREDITED),
-        "We are sorry for the delay.",
+        phrases.SORRY,
     ),
     DiagnosisLabel.NO_FAULT: (
         (EventType.DEBITED, EventType.CREDITED),
-        "Please ask the recipient to check their account.",
+        phrases.ASK_RECIPIENT,
     ),
 }
 
@@ -46,7 +47,7 @@ class MockProvider:
         if label not in _TOLD:
             raise ModelFailedError(f"no template for {label}")
         told, closing = _TOLD[label]
-        sentences: list[dict[str, object]] = [{"text": "Assalam o Alaikum."}]
+        sentences: list[dict[str, object]] = [{"text": phrases.GREETING}]
         for event_type in told:
             event = next((item for item in request["events"] if item["type"] == event_type), None)
             if event is not None:
@@ -57,5 +58,6 @@ class MockProvider:
                         "event_type": event_type,
                     }
                 )
-        sentences.append({"text": f"{closing} Ref {request['case_reference']}."})
+        sentences.append({"text": closing})
+        sentences.append({"text": phrases.reference_line(request["case_reference"])})
         return json.dumps({"sentences": sentences})

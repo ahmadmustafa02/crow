@@ -2,10 +2,10 @@ from uuid import UUID
 
 from pydantic import Field
 
-from app.board.deadlines import SlaBand
 from app.domain.enums import CaseStatus, ComplaintChannel, DiagnosisLabel, Rail, SlaCategory
 from app.domain.types import Amount, InstitutionCode, UtcDatetime
 from app.schemas.base import ReadModel
+from app.sla.deadlines import SlaBand
 
 
 class CaseSummary(ReadModel):

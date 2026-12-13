@@ -1,0 +1,23 @@
+# CROW_SITE_ADDRESS is a domain on the server, where Caddy gets and renews the HTTPS
+# certificate itself. Locally it stays :80, plain HTTP.
+{$CROW_SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# The console calls /api on its own address, so the refresh cookie stays same-site.
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+	}
+}

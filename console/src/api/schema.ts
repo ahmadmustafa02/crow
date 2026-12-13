@@ -438,7 +438,12 @@ export interface components {
      * @enum {string}
      */
     ActionStatus:
-      "awaiting_approval" | "awaiting_senior_approval" | "approved" | "rejected" | "sent";
+      | "awaiting_approval"
+      | "awaiting_senior_approval"
+      | "approved"
+      | "rejected"
+      | "sent"
+      | "superseded";
     /**
      * ApprovalDecision
      * @enum {string}

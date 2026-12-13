@@ -15,6 +15,7 @@ from app.db.locks import lock_keys
 from app.domain.enums import CaseStatus
 from app.models import Case, Complaint, LinkCandidate
 from app.schemas import ComplaintIn
+from app.sla.deadlines import deadline_for
 
 _ACTOR = "system:intake"
 
@@ -51,12 +52,14 @@ async def register(session: AsyncSession, complaint_in: ComplaintIn) -> Register
             status=CaseStatus.NEW,
             sla_category=complaint_in.sla_category,
             received_at=complaint_in.received_at,
+            deadline_at=deadline_for(complaint_in.sla_category, complaint_in.received_at),
         )
         session.add(case)
         await session.flush()
-    else:
-        # Complaints can arrive out of order, and the SLA runs from the earliest one.
-        case.received_at = min(case.received_at, complaint_in.received_at)
+    # Complaints can arrive out of order, and the SLA runs from the earliest one.
+    elif complaint_in.received_at < case.received_at:
+        case.received_at = complaint_in.received_at
+        case.deadline_at = deadline_for(case.sla_category, case.received_at)
 
     complaint.case_id = case.id
     session.add(complaint)
@@ -66,7 +69,11 @@ async def register(session: AsyncSession, complaint_in: ComplaintIn) -> Register
         actor=_ACTOR,
         action="complaint.attached" if is_repeat else "case.created",
         case_id=case.id,
-        detail={"complaint_id": complaint.id, "channel": complaint.channel},
+        detail={
+            "complaint_id": complaint.id,
+            "channel": complaint.channel,
+            "deadline_at": case.deadline_at,
+        },
     )
 
     if case.status in NEEDS_LINK:

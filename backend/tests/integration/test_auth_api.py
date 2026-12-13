@@ -29,6 +29,8 @@ READS = Permission.READ_CASES
 DECIDES = Permission.DECIDE_REPLIES
 VERIFIES = Permission.VERIFY_AUDIT
 EXPORTS = Permission.EXPORT_EVIDENCE
+SEES_AGENTS = Permission.SEE_AGENTS
+PAUSES = Permission.PAUSE_AGENTS
 
 PROBES = {"GET /healthz", "GET /readyz"}
 OPEN = {
@@ -40,12 +42,16 @@ OPEN = {
     "POST /complaints",
 }
 PROTECTED = {
+    "GET /agents/status": SEES_AGENTS,
+    "POST /agents/pause": PAUSES,
+    "POST /agents/resume": Permission.RESUME_AGENTS,
     "GET /audit/verify": VERIFIES,
     "GET /cases": READS,
     "GET /cases/{case_id}": READS,
     "GET /cases/{case_id}/summary": READS,
     "GET /cases/{case_id}/audit": READS,
     "GET /cases/{case_id}/baseline": READS,
+    "GET /cases/{case_id}/sla": READS,
     "GET /cases/{case_id}/drafts": READS,
     "GET /cases/{case_id}/evidence-packs": EXPORTS,
     "GET /evidence-packs/{pack_id}": EXPORTS,
@@ -213,7 +219,8 @@ async def test_deactivated_user_is_out_at_once(
     assert await _verify(visitor, token) == 401
 
 
-def test_every_endpoint_is_accounted_for(app: FastAPI) -> None:
+# Not sync: on Windows its database fixture then gets an event loop psycopg cannot use.
+async def test_every_endpoint_is_accounted_for(app: FastAPI) -> None:
     operations = {
         f"{method.upper()} {path}"
         for path, methods in app.openapi()["paths"].items()
@@ -242,10 +249,10 @@ async def test_roles_reach_only_what_they_may(
 
 def test_permission_matrix() -> None:
     assert {
-        Role.OFFICER: {READS, DECIDES, VERIFIES, EXPORTS},
-        Role.SENIOR_APPROVER: {READS, DECIDES, VERIFIES, EXPORTS},
-        Role.COMPLIANCE_MANAGER: {READS, VERIFIES, EXPORTS},
-        Role.ADMINISTRATOR: {VERIFIES},
+        Role.OFFICER: {READS, DECIDES, VERIFIES, EXPORTS, SEES_AGENTS},
+        Role.SENIOR_APPROVER: {READS, DECIDES, VERIFIES, EXPORTS, SEES_AGENTS, PAUSES},
+        Role.COMPLIANCE_MANAGER: {READS, VERIFIES, EXPORTS, SEES_AGENTS},
+        Role.ADMINISTRATOR: {VERIFIES, SEES_AGENTS, PAUSES, Permission.RESUME_AGENTS},
     } == PERMISSIONS
 
 
