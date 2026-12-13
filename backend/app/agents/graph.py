@@ -226,6 +226,7 @@ class _Run:
 
     async def propose(self, state: RunState) -> RunState:
         """Store the verified draft and queue the case for approval."""
+        await control.take_draft_slot()
         draft = Draft.model_validate(state["draft"])
         action_id = UUID(state["action_id"])
         async with self._sessionmaker.begin() as session:
