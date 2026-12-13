@@ -11,6 +11,7 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api import (
+    agents,
     analytics,
     audit,
     auth,
@@ -41,6 +42,9 @@ PUBLIC: frozenset[Callable[..., Any]] = frozenset(
 )
 
 NEEDS: dict[Callable[..., Any], Permission] = {
+    agents.get_status: Permission.SEE_AGENTS,
+    agents.pause: Permission.PAUSE_AGENTS,
+    agents.resume: Permission.RESUME_AGENTS,
     analytics.get_analytics: Permission.READ_ANALYTICS,
     audit.verify_chain: Permission.VERIFY_AUDIT,
     audit.list_case_entries: Permission.READ_CASES,
@@ -48,6 +52,7 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     board.get_summary: Permission.READ_CASES,
     cases.get_case: Permission.READ_CASES,
     cases.get_baseline: Permission.READ_CASES,
+    cases.get_sla: Permission.READ_CASES,
     payments.get_timeline: Permission.READ_CASES,
     drafts.list_drafts: Permission.READ_CASES,
     drafts.approve_draft: Permission.DECIDE_REPLIES,

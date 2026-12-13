@@ -104,6 +104,7 @@ const ACTIONS: Record<string, string> = {
   "draft.proposed": "Reply written",
   "draft.approved": "Reply approved",
   "draft.rejected": "Reply rejected",
+  "draft.superseded": "Reply not sent: the payment changed after it was written",
   "reply.sent": "Reply marked as sent",
   "evidence.exported": "Evidence pack created",
   "evidence.downloaded": "Evidence pack downloaded",

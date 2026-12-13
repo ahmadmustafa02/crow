@@ -28,6 +28,24 @@ uv run python -m app.mocks.complain    # once the API has polled; prints the new
 Start from an empty database: restarting the mock sources moves the transfer's times, but
 records already stored are never changed.
 
+## Simulated traffic
+
+The simulator makes payments on the wallet, 1LINK and Raast with known failures (stuck,
+reversed, duplicate charge, credited late) and complaints about them, including decoys about
+payments that went through. Records pass through the real adapters, so Crow receives exactly
+what live sources would send.
+
+```sh
+uv run crow-sim run --seed 20261020 --n 5000             # sends to http://localhost:8000
+uv run crow-sim run --seed 20261020 --n 5000 --dry-run   # only writes the files
+```
+
+Each run is written to `sim-runs/seed-<seed>/`: `events.jsonl`, `complaints.jsonl`,
+`labels.csv` with the true label of every payment, and `scenarios.jsonl`, one complaint with
+its events and true label per line, which the investigator's evaluation reads with `--file`. The same seed
+always gives the same files, and sending a run twice changes nothing. Payments start on
+20 October 2026 unless `--start` says otherwise; a run may not end in the future.
+
 ## Agent runs
 
 Each linked case runs as a LangGraph graph (`app/agents/graph.py`) that stops until a person
@@ -36,6 +54,17 @@ step, so a waiting case survives a restart. LangGraph creates those tables itsel
 service starts; Alembic only creates the schema.
 
 Replies are written by a mock provider that fills templates, and nothing is really sent.
+
+## Stopping the agents
+
+`POST /agents/pause` stops every run before its next step; `POST /agents/resume` lets them
+continue from where they stopped. Both need a reason and are written to the audit log. A
+senior approver or an administrator may pause, and only an administrator may resume (BR-29).
+`GET /agents/status` says who changed it, when and why.
+
+The switch lives in Redis at `CROW_REDIS_URL`. If Redis cannot be read the agents stay
+paused. Without the setting the agents always run, which production refuses. At most 30
+replies are drafted a minute (BR-51); the rest wait their turn, oldest case first.
 
 ## Signing in
 
@@ -87,7 +116,9 @@ uv run pytest
 
 Tests under `tests/integration` need a disposable PostgreSQL database and are skipped
 unless `CROW_TEST_DATABASE_URL` is set, for example
-`postgresql+psycopg://crow:crow@localhost:5432/crow_test`.
+`postgresql+psycopg://crow:crow@localhost:5432/crow_test`. Tests of the agents' switch
+need a Redis database they may empty, set in `CROW_TEST_REDIS_URL`, for example
+`redis://localhost:6379/15`.
 
 ## Layout
 
@@ -101,11 +132,13 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/schemas` | Pydantic models (the API and inter-module contract) |
 | `app/adapters` | Reads the payment sources and normalises their records into events |
 | `app/mocks` | Stand-ins for those sources, run as a separate application |
+| `app/simulator` | Seeded payment traffic with known failures and its true labels (`crow-sim`) |
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
 | `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
 | `app/board` | Lists cases by urgency, with each one's deadline |
+| `app/sla` | SBP deadlines in working days, the holiday calendar and urgency bands |
 | `app/evidence` | Exports a case as a PDF with personal details masked |
 | `app/analytics` | Counts failure types and rails, and measures how long cases take |
 | `app/approvals` | Records decisions on drafted replies and sends the approved ones |

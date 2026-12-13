@@ -123,3 +123,10 @@ test("only a different senior approver gives the second approval", () => {
   });
   expect(screen.queryAllByRole("button")).toEqual([]);
 });
+
+test("a reply whose payment changed says that it was not sent", () => {
+  show("officer", { status: "superseded" });
+
+  expect(screen.queryAllByRole("button")).toEqual([]);
+  screen.getByText(/Not sent, because the payment changed/);
+});

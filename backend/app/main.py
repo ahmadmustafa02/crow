@@ -12,11 +12,14 @@ from functools import partial
 import httpx
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
+from redis.asyncio import Redis
 
 from app.adapters.polling import Poller
 from app.adapters.registry import enabled_adapters
+from app.agents import control
 from app.agents.runner import serve_cases
 from app.api import (
+    agents,
     analytics,
     audit,
     auth,
@@ -45,6 +48,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(settings)
         app.state.sessionmaker = sessionmaker = create_sessionmaker(engine)
+        redis = (
+            Redis.from_url(str(settings.redis_url), decode_responses=True)
+            if settings.redis_url
+            else None
+        )
+        control.use(redis)
         background = [
             asyncio.create_task(run_every(interval, partial(job, sessionmaker), name=name))
             for name, job, interval in (
@@ -81,6 +90,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 task.cancel()
             await asyncio.gather(*background, return_exceptions=True)
             await source_client.aclose()
+            control.use(None)
+            if redis is not None:
+                await redis.aclose()
             await engine.dispose()
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
@@ -91,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     for module in (
         auth,
+        agents,
         audit,
         events,
         payments,

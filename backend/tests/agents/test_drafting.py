@@ -6,6 +6,7 @@ from app.agents.drafting import length_problem, write_reply
 from app.agents.grounding import verify_grounding
 from app.agents.llm import Model, ModelFailedError
 from app.agents.mock_provider import MockProvider
+from app.agents.phrases import allowed_phrases
 from app.domain.enums import ComplaintChannel, DiagnosisLabel, EventType
 from app.models import Event
 from app.schemas.draft import Draft
@@ -47,7 +48,9 @@ async def test_every_template_is_proved_and_fits(label: DiagnosisLabel, outcome:
 
     draft = await _write(label, events)
 
-    grounding = verify_grounding(draft, {str(item.id): item for item in events})
+    grounding = verify_grounding(
+        draft, {str(item.id): item for item in events}, allowed_phrases("CRW-000001")
+    )
     assert grounding.is_pass, grounding.ungrounded
     assert grounding.claims >= 2
     assert length_problem(WHATSAPP, draft.text) is None

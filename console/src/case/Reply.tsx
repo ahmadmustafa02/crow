@@ -75,6 +75,9 @@ export function Reply({
             <div className="row" key={old.id}>
               <div>
                 <p>{old.content}</p>
+                {old.status === "superseded" && (
+                  <small>Not sent, because the payment changed after it was written.</small>
+                )}
                 {old.decisions.map((decision) => (
                   <small key={decision.decided_at}>
                     {decision.decision === "reject" ? "Rejected" : "Approved"} by{" "}

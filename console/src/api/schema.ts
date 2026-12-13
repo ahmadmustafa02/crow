@@ -104,6 +104,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/agents/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Status
+     * @description Say whether agents are running, for the banner on every screen.
+     */
+    get: operations["get_status_agents_status_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/agents/pause": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pause
+     * @description Stop every agent run at its next step. Runs keep their progress.
+     */
+    post: operations["pause_agents_pause_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/agents/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resume
+     * @description Let agent runs continue from where they stopped.
+     */
+    post: operations["resume_agents_resume_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/audit/verify": {
     parameters: {
       query?: never;
@@ -308,6 +368,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/cases/{case_id}/sla": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Sla
+     * @description Return the case's deadline and how urgent it is now.
+     */
+    get: operations["get_sla_cases__case_id__sla_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/cases/{case_id}/drafts": {
     parameters: {
       query?: never;
@@ -458,7 +538,26 @@ export interface components {
      * @enum {string}
      */
     ActionStatus:
-      "awaiting_approval" | "awaiting_senior_approval" | "approved" | "rejected" | "sent";
+      | "awaiting_approval"
+      | "awaiting_senior_approval"
+      | "approved"
+      | "rejected"
+      | "sent"
+      | "superseded";
+    /** AgentStatus */
+    AgentStatus: {
+      /** Is Paused */
+      is_paused: boolean;
+      /**
+       * Changed By
+       * @description Who last flipped the switch.
+       */
+      changed_by: string | null;
+      /** Reason */
+      reason: string | null;
+      /** Changed At */
+      changed_at: string | null;
+    };
     /** Analytics */
     Analytics: {
       /**
@@ -1321,6 +1420,27 @@ export interface components {
      * @enum {string}
      */
     SlaCategory: "category_a" | "category_b" | "major";
+    /** SlaStatus */
+    SlaStatus: {
+      sla_category: components["schemas"]["SlaCategory"];
+      /**
+       * Received At
+       * Format: date-time
+       * @description When the clock started.
+       */
+      received_at: string;
+      /**
+       * Deadline At
+       * Format: date-time
+       */
+      deadline_at: string;
+      band: components["schemas"]["SlaBand"];
+      /**
+       * Remaining Seconds
+       * @description Working time to the deadline. Negative once it has passed. A closed case keeps the value it was closed with.
+       */
+      remaining_seconds: number;
+    };
     /**
      * SourceSystem
      * @description The system of record an event was read from.
@@ -1348,6 +1468,11 @@ export interface components {
        * @description 9 in 10 cases were at least this fast.
        */
       p90_seconds: number | null;
+    };
+    /** SwitchChange */
+    SwitchChange: {
+      /** Reason */
+      reason: string;
     };
     /**
      * TierTrigger
@@ -1514,6 +1639,106 @@ export interface operations {
     responses: {
       /** @description Successful Response */
       204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  get_status_agents_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentStatus"];
+        };
+      };
+    };
+  };
+  pause_agents_pause_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SwitchChange"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description The switch is unreachable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  resume_agents_resume_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SwitchChange"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description The switch is unreachable */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -1870,6 +2095,44 @@ export interface operations {
       };
       /** @description Case is not linked to a payment */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_sla_cases__case_id__sla_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SlaStatus"];
+        };
+      };
+      /** @description Case not found */
+      404: {
         headers: {
           [name: string]: unknown;
         };

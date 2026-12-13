@@ -30,3 +30,6 @@ Thumbs.db
 # Local artefacts
 *.log
 /tmp/
+
+# Simulator runs
+sim-runs/
