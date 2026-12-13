@@ -13,8 +13,7 @@ without an explicit, audited human approval.
 
 | Path | Contents |
 | --- | --- |
-| `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA |
-| `simulator/` | Multi-rail payment simulator with ground-truth labels (planned) |
+| `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA, simulator |
 | `console/` | React and TypeScript operations console |
 | `infra/` | Docker Compose, reverse proxy and deployment configuration (planned) |
 
