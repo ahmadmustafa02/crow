@@ -147,6 +147,29 @@ class DiagnosisLabel(StrEnum):
     NO_FAULT = "no_fault"
 
 
+class ActionStatus(StrEnum):
+    """Where a drafted reply is between being proposed and being sent."""
+
+    AWAITING_APPROVAL = "awaiting_approval"
+    AWAITING_SENIOR_APPROVAL = "awaiting_senior_approval"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    SENT = "sent"
+
+
+class ApprovalDecision(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+
+
+class RejectionReason(StrEnum):
+    WRONG_DIAGNOSIS = "wrong_diagnosis"
+    INACCURATE_FACTS = "inaccurate_facts"
+    INAPPROPRIATE_TONE = "inappropriate_tone"
+    MISSING_INFORMATION = "missing_information"
+    OTHER = "other"
+
+
 class TierTrigger(StrEnum):
     """Why a drafted reply needs a second, senior approval."""
 
