@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -17,7 +18,7 @@ from app.agents import control
 from app.agents.graph import CaseGraph, build_graph
 from app.agents.llm import LLMProvider, Message, Model
 from app.agents.mock_provider import MockProvider
-from app.agents.runner import advance_cases, open_checkpointer
+from app.agents.runner import advance, advance_cases, open_checkpointer
 from app.approvals.execution import execute
 from app.approvals.service import (
     Approver,
@@ -30,6 +31,7 @@ from app.approvals.service import (
 from app.cases.intake import register
 from app.core.config import Environment, Settings
 from app.correlation.ingest import ingest
+from app.correlation.timeline import load_events
 from app.domain.enums import (
     ActionStatus,
     CaseStatus,
@@ -38,7 +40,7 @@ from app.domain.enums import (
     RejectionReason,
     Role,
 )
-from app.models import AuditEntry, Case, DraftedAction
+from app.models import AuditEntry, Case, DraftedAction, Payment
 from tests.factories import complaint_in, event_in
 from tests.factories import user as make_user
 
@@ -296,6 +298,71 @@ async def test_text_that_instructs_the_ai_needs_a_senior_approval(desk: Desk) ->
     await desk.run()
 
     assert (await desk.action()).tier_triggers == ["flagged_text"]
+
+
+async def _open_case_on_a_fresh_payment(desk: Desk, *types: EventType) -> None:
+    now = datetime.now(UTC)
+    events = [event_in(event_type, occurred_at=now) for event_type in types]
+    await ingest(desk.session, events)
+    complaint = complaint_in(received_at=now, transaction_at=now)
+    desk.case = (await register(desk.session, complaint)).case
+    assert desk.case.status is CaseStatus.INVESTIGATING
+
+
+async def _pass_the_due_time(desk: Desk) -> None:
+    """Move the payment into the past. Waiting 30 minutes is not an option here."""
+    assert desk.case.payment_id is not None
+    payment = await desk.session.get_one(Payment, desk.case.payment_id)
+    payment.first_event_at -= timedelta(hours=1)
+    if payment.outcome_due_at is not None:
+        payment.outcome_due_at -= timedelta(hours=1)
+    for event in (await load_events(desk.session, [payment.id]))[payment.id]:
+        event.occurred_at -= timedelta(hours=1)
+    await desk.session.flush()
+
+
+async def test_case_waits_while_the_payment_is_processing(desk: Desk) -> None:
+    await _open_case_on_a_fresh_payment(desk, EventType.DEBITED, EventType.FORWARDED)
+    before = await desk.audited()
+
+    for _ in range(3):
+        assert await desk.run() is CaseStatus.INVESTIGATING
+    assert await desk.audited() == before
+
+    await _pass_the_due_time(desk)
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+    assert "We are following this up" in (await desk.action()).content
+
+
+async def test_waiting_case_goes_on_as_soon_as_the_payment_ends(desk: Desk) -> None:
+    await _open_case_on_a_fresh_payment(desk, EventType.DEBITED, EventType.FORWARDED)
+    assert await desk.run() is CaseStatus.INVESTIGATING
+
+    await ingest(desk.session, [event_in(EventType.CREDITED, occurred_at=datetime.now(UTC))])
+
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+    assert "HBL credited it" in (await desk.action()).content
+
+
+async def test_graph_itself_stops_when_it_is_too_early(desk: Desk) -> None:
+    await _open_case_on_a_fresh_payment(desk, EventType.DEBITED)
+
+    for _ in range(2):
+        await advance(desk.graph, desk.case.id)
+
+    await desk.session.refresh(desk.case)
+    assert desk.case.status is CaseStatus.INVESTIGATING
+    await _pass_the_due_time(desk)
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+
+
+async def test_payment_that_never_moved_money_goes_to_a_person(desk: Desk) -> None:
+    await _open_case_on_a_fresh_payment(desk, EventType.INITIATED)
+    assert await desk.run() is CaseStatus.INVESTIGATING
+
+    await _pass_the_due_time(desk)
+
+    assert await desk.run() is CaseStatus.MANUAL_HANDLING
 
 
 class WrongAmount:
