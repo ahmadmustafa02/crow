@@ -13,6 +13,8 @@ from app.investigation.baseline import classify
 from app.models import Case, Complaint, LinkCandidate, Payment
 from app.schemas import BaselineDiagnosis, CaseDetail
 from app.schemas import Case as CaseSchema
+from app.schemas.sla import SlaStatus
+from app.sla.deadlines import read_clock
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 
@@ -51,6 +53,24 @@ async def get_baseline(case_id: UUID, session: SessionDep) -> BaselineDiagnosis:
     events = await load_events(session, [payment.id])
     return BaselineDiagnosis.model_validate(
         classify(payment, events[payment.id], datetime.now(UTC))
+    )
+
+
+@router.get(
+    "/{case_id}/sla", responses={status.HTTP_404_NOT_FOUND: {"description": "Case not found"}}
+)
+async def get_sla(case_id: UUID, session: SessionDep) -> SlaStatus:
+    """Return the case's deadline and how urgent it is now."""
+    case = await _get_case(session, case_id)
+    clock = read_clock(
+        case.sla_category, case.received_at, case.deadline_at, case.closed_at or datetime.now(UTC)
+    )
+    return SlaStatus(
+        sla_category=case.sla_category,
+        received_at=case.received_at,
+        deadline_at=clock.deadline,
+        band=clock.band,
+        remaining_seconds=int(clock.remaining.total_seconds()),
     )
 
 

@@ -36,6 +36,7 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     board.get_summary: Permission.READ_CASES,
     cases.get_case: Permission.READ_CASES,
     cases.get_baseline: Permission.READ_CASES,
+    cases.get_sla: Permission.READ_CASES,
     payments.get_timeline: Permission.READ_CASES,
     drafts.list_drafts: Permission.READ_CASES,
     drafts.approve_draft: Permission.DECIDE_REPLIES,
