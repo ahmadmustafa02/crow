@@ -9,9 +9,12 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import partial
 
+import httpx
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
+from app.adapters.polling import Poller
+from app.adapters.registry import enabled_adapters
 from app.api import audit, cases, complaints, events, health, payments
 from app.api.errors import invalid_request
 from app.core.background import run_every
@@ -35,12 +38,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 ("complaint link retry", retry_links, settings.link_retry_interval_seconds),
             )
         ]
+        source_client = httpx.AsyncClient(timeout=settings.source_timeout_seconds)
+        background += [
+            asyncio.create_task(
+                run_every(
+                    settings.source_poll_interval_seconds,
+                    Poller(adapter, sessionmaker).poll,
+                    name=f"{adapter.source_system} poll",
+                )
+            )
+            for adapter in enabled_adapters(settings, source_client)
+        ]
         try:
             yield
         finally:
             for task in background:
                 task.cancel()
             await asyncio.gather(*background, return_exceptions=True)
+            await source_client.aclose()
             await engine.dispose()
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)

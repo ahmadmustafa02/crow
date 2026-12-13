@@ -15,6 +15,19 @@ uv run uvicorn app.main:create_app --factory --reload
 On Windows keep `--reload`: without it uvicorn uses the Proactor event loop, which
 psycopg's async driver does not support. Containers run on Linux and are unaffected.
 
+## Demo data
+
+Crow polls each payment source that has an address in `.env`. The example file points at
+mock sources, which hold one transfer that got stuck 45 minutes before they started:
+
+```sh
+uv run uvicorn app.mocks.server:create_app --factory --port 8001
+uv run python -m app.mocks.complain    # once the API has polled; prints the new case
+```
+
+Start from an empty database: restarting the mock sources moves the transfer's times, but
+records already stored are never changed.
+
 ## Migrations
 
 Change the models in `app/models`, then generate and review a migration:
@@ -53,6 +66,8 @@ unless `CROW_TEST_DATABASE_URL` is set, for example
 | `app/domain` | Enumerations and value types shared across modules |
 | `app/models` | SQLAlchemy ORM models (the database contract) |
 | `app/schemas` | Pydantic models (the API and inter-module contract) |
+| `app/adapters` | Reads the payment sources and normalises their records into events |
+| `app/mocks` | Stand-ins for those sources, run as a separate application |
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
