@@ -8,10 +8,12 @@ from app.schemas.case import (
     format_case_reference,
 )
 from app.schemas.complaint import Complaint, ComplaintIn
+from app.schemas.diagnosis import BaselineDiagnosis
 from app.schemas.event import Event, EventIn, IngestedEvent, TimelineStep
 from app.schemas.payment import Payment, PaymentTimeline
 
 __all__ = [
+    "BaselineDiagnosis",
     "Case",
     "CaseDetail",
     "Complaint",
