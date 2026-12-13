@@ -19,8 +19,8 @@ down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-# Triggers apply to every role, including the table owner. Only a superuser can disable
-# them, which is exactly the tampering the audit hash chain exists to detect.
+# Triggers apply to every role, including the table owner. The owner or a superuser can
+# still disable them, which is exactly the tampering the audit hash chain exists to detect.
 _PROTECTION_TRIGGERS_SQL = """
 CREATE FUNCTION reject_audit_log_change() RETURNS trigger
 LANGUAGE plpgsql AS $$
