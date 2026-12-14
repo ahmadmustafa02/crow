@@ -17,11 +17,14 @@ from app.correlation.duplicates import Movements, is_duplicate, movements_of
 from app.correlation.rules import PAKISTAN_TIME, STUCK_AFTER
 from app.correlation.state_machine import in_order, outcome_due_at
 from app.correlation.timeline import flags_of, load_events
-from app.domain.enums import EventType
+from app.domain.enums import EventType, PaymentState
 from app.domain.institutions import name_of
 from app.models import Event, Payment
 
 _MAX_FOUND = 10
+
+SETTLED = frozenset({PaymentState.CREDITED, PaymentState.REVERSED})
+"""The money reached the recipient or went back, so the payment cannot be stuck."""
 
 
 class UnknownPaymentError(Exception):
@@ -87,6 +90,13 @@ class PaymentRecords:
             and own.beneficiary_account is not None
         ]
         return is_duplicate(self._movements(own), others)
+
+    def is_other_charge_settled(self, cited: Iterable[Event]) -> bool:
+        """Whether one of the other payments among these events was credited or returned."""
+        others = {event.payment_id for event in cited} - {self._payment.id}
+        return any(
+            payment.id in others and payment.state in SETTLED for payment in self._payments.values()
+        )
 
     def _movements(self, payment: Payment) -> Movements:
         events = (event for event in self._events.values() if event.payment_id == payment.id)
