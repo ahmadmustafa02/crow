@@ -1,22 +1,51 @@
 import type { CaseSummary } from "../api/types";
 import { dayNumber } from "./format";
 
-export const DAYS_SHOWN = 16;
+const DAY_MS = 86_400_000;
+const PAKISTAN_MS = 5 * 3_600_000;
+const FEWEST_DAYS = 10;
+const MOST_DAYS = 24;
 const MOST_DAYS_BACK = 9;
 
-/** The first day of the board: the oldest case's, but never so far back that today is lost. */
-export function firstDay(cases: readonly CaseSummary[], now: Date): number {
-  const today = dayNumber(now);
-  const received = cases.map((item) => dayNumber(new Date(item.received_at)));
-  return Math.max(Math.min(today, ...received), today - MOST_DAYS_BACK);
+// Only those still to come. The deadlines themselves come from app/sla/calendar.py.
+const HOLIDAYS = new Set([Date.parse("2026-12-25") / DAY_MS]);
+
+export interface Days {
+  first: number;
+  count: number;
 }
 
-/** The columns a case covers, from 1: the day it arrived to its deadline, or today if later. */
-export function span(item: CaseSummary, first: number, now: Date): { from: number; to: number } {
+/** The days on the board: from the oldest case, but never so far back that today is lost, to the
+ * last deadline. */
+export function daysShown(cases: readonly CaseSummary[], now: Date): Days {
+  const today = dayNumber(now);
+  const received = cases.map((item) => dayNumber(new Date(item.received_at)));
+  const deadlines = cases.map((item) => dayNumber(new Date(item.deadline_at)));
+  const first = Math.max(Math.min(today, ...received), today - MOST_DAYS_BACK);
+  const last = Math.max(today, ...deadlines);
+  return { first, count: Math.min(Math.max(last - first + 1, FEWEST_DAYS), MOST_DAYS) };
+}
+
+/** Where a case's bar starts and ends, and how much of it has passed, in percent.
+ *
+ * It covers the whole days from its arrival to its deadline, or to today if that is later. */
+export function span(
+  item: CaseSummary,
+  { first, count }: Days,
+  now: Date,
+): { from: number; to: number; passed: number } {
   const deadline = dayNumber(new Date(item.deadline_at));
   const end = item.sla_band === "breached" ? Math.max(deadline, dayNumber(now)) : deadline;
-  const column = (day: number) => Math.min(Math.max(day - first, 0), DAYS_SHOWN - 1) + 1;
-  return { from: column(dayNumber(new Date(item.received_at))), to: column(end) };
+  const place = (day: number) => (Math.min(Math.max(day - first, 0), count) / count) * 100;
+  const from = place(dayNumber(new Date(item.received_at)));
+  const to = place(end + 1);
+  const at = place((now.getTime() + PAKISTAN_MS) / DAY_MS);
+  return { from, to, passed: Math.min(Math.max(((at - from) / (to - from)) * 100, 0), 100) };
+}
+
+/** Whether the deadline clock stands still on a day. */
+export function isDayOff(day: number): boolean {
+  return [0, 6].includes(new Date(day * DAY_MS).getUTCDay()) || HOLIDAYS.has(day);
 }
 
 /** Whether a case's reference, customer or amount contains what was typed. */

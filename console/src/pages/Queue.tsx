@@ -1,13 +1,13 @@
 import { Search } from "lucide-react";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useCases } from "../api/queries";
-import type { CaseSummary, SlaBand } from "../api/types";
+import type { CaseSummary, SlaBand, User } from "../api/types";
 import { canDecide, useSession } from "../auth/session";
 import { LabelIcon } from "../components/LabelIcon";
-import { Card, Pill, Problem } from "../components/ui";
-import { DAYS_SHOWN, firstDay, matches, span } from "../lib/board";
+import { Card, Problem } from "../components/ui";
+import { type Days, daysShown, isDayOff, matches, span } from "../lib/board";
 import { BAND_NAMES, dayAndTime, dayNumber, duration, money, words } from "../lib/format";
 
 export function Queue() {
@@ -19,11 +19,7 @@ export function Queue() {
 
   const cases = open.data ?? [];
   const shown = cases.filter((item) => matches(item, typed) && (!band || item.sla_band === band));
-  const waiting = cases.filter(
-    (item) =>
-      item.status ===
-      (user.role === "senior_approver" ? "awaiting_senior_approval" : "awaiting_approval"),
-  );
+  const waiting = cases.filter((item) => item.status === waitingStatus(user));
 
   return (
     <main>
@@ -32,7 +28,7 @@ export function Queue() {
           <div>
             <h1>Deadline board</h1>
             <p className="muted">
-              Every open case against its SBP deadline. The most urgent sit at the top.
+              {open.data ? summaryOf(cases) : "Every open case against its SBP deadline."}
             </p>
           </div>
           <label className="search">
@@ -59,7 +55,13 @@ export function Queue() {
           </select>
         </header>
         <Problem error={open.error} />
-        {open.data && <Board cases={shown} isFiltered={shown.length < cases.length} />}
+        {open.data && (
+          <Board
+            cases={shown}
+            days={daysShown(cases, new Date())}
+            isFiltered={shown.length < cases.length}
+          />
+        )}
         <p className="muted small">
           Deadlines follow the default turnaround times and leave out weekends and public holidays.
         </p>
@@ -119,11 +121,19 @@ function Row({
   );
 }
 
-function Board({ cases, isFiltered }: { cases: CaseSummary[]; isFiltered: boolean }) {
+function Board({
+  cases,
+  days,
+  isFiltered,
+}: {
+  cases: CaseSummary[];
+  days: Days;
+  isFiltered: boolean;
+}) {
+  const { user } = useSession();
   const now = new Date();
-  const first = firstDay(cases, now);
   const today = dayNumber(now);
-  const days = Array.from({ length: DAYS_SHOWN }, (_, index) => first + index);
+  const numbers = Array.from({ length: days.count }, (_, index) => days.first + index);
 
   if (cases.length === 0) {
     return (
@@ -131,55 +141,56 @@ function Board({ cases, isFiltered }: { cases: CaseSummary[]; isFiltered: boolea
     );
   }
   return (
-    <div className="board-scroll">
-      <div className="board" style={{ "--days": DAYS_SHOWN } as CSSProperties}>
-        <span className="muted small">Most urgent first</span>
-        {days.map((day) => (
-          <Day key={day} day={day} isToday={day === today} />
-        ))}
+    <div>
+      <div className="board board-days">
+        <small>Case</small>
+        <small className="board-amount">Amount</small>
+        <div className="days">
+          {numbers.map((day) => (
+            <Day key={day} day={day} isToday={day === today} />
+          ))}
+        </div>
+        <small className="board-step">Next step</small>
       </div>
       {cases.map((item) => {
-        const { from, to } = span(item, first, now);
-        const label = item.labels[0];
+        const isWaiting = item.status === waitingStatus(user);
         return (
           <Link
             key={item.id}
-            to={`/cases/${item.id}`}
+            to={isWaiting ? `/cases/${item.id}/reply` : `/cases/${item.id}`}
             className="board"
-            style={{ "--days": DAYS_SHOWN } as CSSProperties}
           >
             <span className="board-case">
               <b>{item.reference}</b>
               <small>
                 {item.customer_reference}
-                {item.rail && ` on ${words(item.rail)}`}
+                {item.rail && `, ${words(item.rail)}`}
               </small>
             </span>
-            {days.map((day, index) => (
-              <span
-                key={day}
-                className={isWeekend(day) ? "cell weekend" : "cell"}
-                style={{ gridColumn: index + 2 }}
-              />
-            ))}
-            <span
-              className={`bar ${item.sla_band}`}
-              style={{ gridColumn: `${from + 1} / ${to + 2}` }}
-            >
-              <span className="bar-icon">
-                <LabelIcon label={label} />
-              </span>
-              <b>{label ? words(label) : words(item.status)}</b>
-              {item.amount && <span>{money(item.amount)}</span>}
-              <span className="spacer" />
-              <span className="bar-time">
-                {BAND_NAMES[item.sla_band]}, {duration(item.remaining_seconds)}
-                {item.sla_band === "breached" && " ago"}
-              </span>
+            <b className="board-amount">{item.amount && money(item.amount)}</b>
+            <span className="track">
+              {numbers.map(
+                (day, index) =>
+                  isDayOff(day) && (
+                    <span
+                      key={day}
+                      className="day-off"
+                      style={{
+                        left: `${(index / days.count) * 100}%`,
+                        width: `${100 / days.count}%`,
+                      }}
+                    />
+                  ),
+              )}
+              <CaseBar item={item} days={days} now={now} />
             </span>
-            <span className="board-status">
-              <Pill>{words(item.status)}</Pill>
-            </span>
+            {isWaiting && canDecide(user) ? (
+              <span className="board-step review">Review</span>
+            ) : (
+              <span className="board-step">
+                {item.status === "manual_handling" ? "Needs a person" : words(item.status)}
+              </span>
+            )}
           </Link>
         );
       })}
@@ -187,17 +198,55 @@ function Board({ cases, isFiltered }: { cases: CaseSummary[]; isFiltered: boolea
   );
 }
 
+function CaseBar({ item, days, now }: { item: CaseSummary; days: Days; now: Date }) {
+  const { from, to, passed } = span(item, days, now);
+  const label = item.labels[0];
+  const name = label
+    ? words(label)
+    : item.status === "manual_handling"
+      ? "Cause not clear"
+      : words(item.status);
+  // The time goes where there is room: after the bar, before it, or on a bar that fills the row.
+  const side = to <= 74 ? "after" : from >= 26 ? "before" : "inside";
+  return (
+    <span
+      className={`case-bar ${item.sla_band}`}
+      style={{ left: `${from}%`, width: `${to - from}%` }}
+      title={BAND_NAMES[item.sla_band]}
+    >
+      <span className="case-bar-fill">
+        <i style={{ width: `${passed}%` }} />
+        <span className="bar-icon">
+          <LabelIcon label={label} />
+        </span>
+        <b>{name}</b>
+      </span>
+      <span className={`case-time ${side}`}>
+        <span className="case-time-name">{name}, </span>
+        {duration(item.remaining_seconds)} {item.sla_band === "breached" ? "late" : "left"}
+      </span>
+    </span>
+  );
+}
+
 function Day({ day, isToday }: { day: number; isToday: boolean }) {
   const date = new Date(day * 86_400_000);
   const name = date.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
   return (
-    <span className={`day ${isToday ? "today" : ""} ${isWeekend(day) ? "weekend" : ""}`}>
+    <span className={`day ${isToday ? "today" : ""} ${isDayOff(day) ? "off" : ""}`}>
       <small>{name}</small>
       <b>{date.getUTCDate()}</b>
     </span>
   );
 }
 
-function isWeekend(day: number): boolean {
-  return [0, 6].includes(new Date(day * 86_400_000).getUTCDay());
+/** The status of a case that waits for this person's approval. */
+const waitingStatus = (user: User) =>
+  user.role === "senior_approver" ? "awaiting_senior_approval" : "awaiting_approval";
+
+function summaryOf(cases: CaseSummary[]): string {
+  const late = cases.filter((item) => item.sla_band === "breached").length;
+  const open = `${cases.length} open ${cases.length === 1 ? "case" : "cases"}`;
+  const lateness = late === 0 ? "Nothing is late" : `${late} ${late === 1 ? "is" : "are"} late`;
+  return `${open}, the most urgent first. ${lateness}.`;
 }
