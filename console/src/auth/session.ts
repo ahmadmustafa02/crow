@@ -28,3 +28,11 @@ export function canReadAnalytics(user: User): boolean {
 export function canReadCases(user: User): boolean {
   return user.role !== "administrator";
 }
+
+export function canPauseAgents(user: User): boolean {
+  return user.role === "senior_approver" || user.role === "administrator";
+}
+
+export function canResumeAgents(user: User): boolean {
+  return user.role === "administrator";
+}

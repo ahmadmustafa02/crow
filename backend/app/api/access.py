@@ -18,6 +18,7 @@ from app.api import (
     board,
     cases,
     complaints,
+    demo,
     drafts,
     events,
     evidence,
@@ -54,6 +55,10 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     cases.get_baseline: Permission.READ_CASES,
     cases.get_sla: Permission.READ_CASES,
     payments.get_timeline: Permission.READ_CASES,
+    # The demo ends with a decision on the reply, so it is for those who may take one.
+    demo.get_demo_status: Permission.DECIDE_REPLIES,
+    demo.make_payment: Permission.DECIDE_REPLIES,
+    demo.send_complaint: Permission.DECIDE_REPLIES,
     drafts.list_drafts: Permission.READ_CASES,
     drafts.approve_draft: Permission.DECIDE_REPLIES,
     drafts.reject_draft: Permission.DECIDE_REPLIES,

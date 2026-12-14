@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { CaseSummary } from "../src/api/types";
-import { firstDay, matches, span } from "../src/lib/board";
+import { daysShown, isDayOff, matches, span } from "../src/lib/board";
 import { dayNumber, duration, headline, money } from "../src/lib/format";
 
 const CASE: CaseSummary = {
@@ -32,9 +32,32 @@ test("days follow Pakistan time, not UTC", () => {
 });
 
 test("a case covers the days from its arrival to its deadline", () => {
-  const first = firstDay([CASE], NOW);
+  const days = daysShown([CASE], NOW);
 
-  expect(span(CASE, first, NOW)).toEqual({ from: 1, to: 10 });
+  expect(days.count).toBe(10);
+  const { from, to, passed } = span(CASE, days, NOW);
+  expect([from, to]).toEqual([0, 100]);
+  expect(passed).toBeCloseTo(((9 + 14 / 24) / 10) * 100);
+});
+
+test("the board reaches the last deadline", () => {
+  const later: CaseSummary = { ...CASE, id: "c2", deadline_at: "2026-11-05T18:59:00Z" };
+  const days = daysShown([CASE, later], NOW);
+
+  expect(days.count).toBe(17);
+  expect(span(later, days, NOW).to).toBe(100);
+  expect(span(CASE, days, NOW).to).toBeCloseTo((10 / 17) * 100);
+});
+
+test("weekends and public holidays are days off", () => {
+  const isOff = (date: string) => isDayOff(dayNumber(new Date(`${date}T09:00:00Z`)));
+
+  expect(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-28"].map(isOff)).toEqual([
+    false,
+    true,
+    true,
+    false,
+  ]);
 });
 
 test("a breached case runs on to today, and an old one is cut off at the edge", () => {
@@ -45,7 +68,8 @@ test("a breached case runs on to today, and an old one is cut off at the edge", 
     sla_band: "breached",
   };
 
-  expect(span(breached, firstDay([breached], NOW), NOW)).toEqual({ from: 1, to: 10 });
+  const { from, to } = span(breached, daysShown([breached], NOW), NOW);
+  expect([from, to]).toEqual([0, 100]);
 });
 
 test("search covers the reference, the customer and the amount", () => {

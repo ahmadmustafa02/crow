@@ -42,7 +42,7 @@ _RAILS = (Rail.ONELINK_IBFT, Rail.RAAST, Rail.WALLET)
 _RAIL_WEIGHTS = (45, 35, 20)
 
 # Bank code and the four letters its IBANs carry.
-_BANKS = {"HBL": "HABB", "UBL": "UNIL", "MCB": "MUCB", "MEEZAN": "MEZN", "ALFALAH": "ALFH"}
+BANKS = {"HBL": "HABB", "UBL": "UNIL", "MCB": "MUCB", "MEEZAN": "MEZN", "ALFALAH": "ALFH"}
 
 _CATEGORIES = (SlaCategory.CATEGORY_A, SlaCategory.CATEGORY_B, SlaCategory.MAJOR)
 _CATEGORY_WEIGHTS = (60, 35, 5)
@@ -144,7 +144,7 @@ def simulate(
     for number, outcome in enumerate(outcomes):
         paid_at = day + timedelta(days=rng.randrange(days)) + _DAY_STARTS
         paid_at += timedelta(seconds=rng.randrange(int(_DAY_LENGTH.total_seconds())))
-        payment = _Payment(
+        payment = Payment(
             run=run,
             rng=rng,
             transaction_id=f"SIM{seed}-{number:06d}",
@@ -198,7 +198,7 @@ def _assign(
 
 
 @dataclass(slots=True)
-class _Payment:
+class Payment:
     run: Run
     rng: random.Random
     transaction_id: str
@@ -216,15 +216,15 @@ class _Payment:
         self.records.append((source, record))
         self.run.records.append((source, record))
 
-    def beneficiary(self, rng: random.Random) -> None:
+    def beneficiary(self, rng: random.Random, bank: str | None = None) -> None:
         if self.rail is Rail.WALLET:
             self.beneficiary_account, self.beneficiary_bank = _wallet_number(rng), INSTITUTION
         else:
-            self.beneficiary_bank = rng.choice(list(_BANKS))
-            self.beneficiary_account = _iban(rng, _BANKS[self.beneficiary_bank])
+            self.beneficiary_bank = bank or rng.choice(list(BANKS))
+            self.beneficiary_account = _iban(rng, BANKS[self.beneficiary_bank])
 
-    def again(self, transaction_id: str, reference_number: int) -> "_Payment":
-        twin = _Payment(
+    def again(self, transaction_id: str, reference_number: int) -> "Payment":
+        twin = Payment(
             run=self.run,
             rng=self.rng,
             transaction_id=transaction_id,
@@ -240,7 +240,7 @@ class _Payment:
         )
         return twin
 
-    def play(self, outcome: DiagnosisLabel | None) -> "_Payment":
+    def play(self, outcome: DiagnosisLabel | None) -> "Payment":
         """Write this payment's records as each source would hold them."""
         {
             Rail.ONELINK_IBFT: self._onelink,

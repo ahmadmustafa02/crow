@@ -1,9 +1,10 @@
-import { Check, Send, TriangleAlert } from "lucide-react";
+import { Check, Fingerprint, Send, TriangleAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { useDecide } from "../api/queries";
 import type { CaseSummary, DraftedReply, RejectionReason, User } from "../api/types";
 import { canDecide, useSession } from "../auth/session";
+import { Dialog } from "../components/Dialog";
 import { Card, Problem } from "../components/ui";
 import { dayAndTime } from "../lib/format";
 
@@ -30,10 +31,16 @@ export function Approval({ draft, summary }: { draft: DraftedReply; summary: Cas
   const { user } = useSession();
   const decide = useDecide(draft);
   const [isRejecting, setIsRejecting] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const needsSecond = draft.tier === 2 && draft.status === "awaiting_approval";
   const waitingFor = whyNot(draft, summary, user);
 
   return (
-    <Card title={canDecide(user) ? "Your approval" : "Approval"} className="decide">
+    <Card
+      title={canDecide(user) ? "Your approval" : "Approval"}
+      className="decide"
+      note={`Tier ${draft.tier}`}
+    >
       <ul className="checks">
         <li>
           {Number(draft.grounding_rate) === 1 ? <Passed /> : <Attention />}
@@ -64,12 +71,10 @@ export function Approval({ draft, summary }: { draft: DraftedReply; summary: Cas
           <button
             className="button primary large"
             disabled={decide.isPending}
-            onClick={() => decide.mutate({ kind: "approve" })}
+            onClick={() => setIsConfirming(true)}
           >
             <Send size={16} />
-            {draft.tier === 2 && draft.status === "awaiting_approval"
-              ? "Approve and pass on"
-              : "Approve and send"}
+            {needsSecond ? "Approve and pass on" : "Approve and send"}
           </button>
           <button
             className="button"
@@ -83,6 +88,41 @@ export function Approval({ draft, summary }: { draft: DraftedReply; summary: Cas
             refused.
           </p>
         </>
+      )}
+      {isConfirming && !waitingFor && (
+        <Dialog
+          title={needsSecond ? "Approve and pass on?" : "Approve and send?"}
+          onClose={() => setIsConfirming(false)}
+        >
+          <p>
+            {needsSecond
+              ? "This passes the reply to a senior approver, who has to approve it too."
+              : "This sends the reply to the customer and completes the case."}{" "}
+            Your approval is bound to this exact text.
+          </p>
+          <p className="notice plain">
+            <Fingerprint size={17} />
+            <span>
+              Content hash <code>{draft.content_hash.slice(0, 12)}…</code> is recorded in the audit
+              log with your name.
+            </span>
+          </p>
+          <footer>
+            <button className="button" onClick={() => setIsConfirming(false)}>
+              Cancel
+            </button>
+            <button
+              className="button primary"
+              autoFocus
+              disabled={decide.isPending}
+              onClick={() =>
+                decide.mutate({ kind: "approve" }, { onSettled: () => setIsConfirming(false) })
+              }
+            >
+              <Send size={15} /> {needsSecond ? "Yes, pass on" : "Yes, send"}
+            </button>
+          </footer>
+        </Dialog>
       )}
       {!waitingFor && isRejecting && (
         <Rejection

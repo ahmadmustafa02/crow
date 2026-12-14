@@ -34,7 +34,9 @@ const FIGURES: Analytics = {
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async () => Response.json(FIGURES));
+  fetchMock.mockImplementation(async (path) =>
+    Response.json(String(path).includes("/analytics") ? FIGURES : []),
+  );
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(cleanup);
@@ -70,9 +72,9 @@ test("every figure is there to read, not only as a bar", async () => {
 test("choosing a period asks for its figures", async () => {
   open("senior_approver");
 
-  await userEvent.selectOptions(await screen.findByLabelText("Period"), "Last 90 days");
+  await userEvent.click(await screen.findByRole("button", { name: "90 days" }));
 
-  expect(fetchMock.mock.lastCall?.[0]).toBe("/api/analytics?days=90");
+  expect(fetchMock.mock.calls.map(([path]) => path)).toContain("/api/analytics?days=90");
 });
 
 test("officers and administrators are not offered analytics", () => {
@@ -82,5 +84,5 @@ test("officers and administrators are not offered analytics", () => {
     expect(screen.getByText("Nothing to show here")).toBeTruthy();
     cleanup();
   }
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(fetchMock.mock.calls.filter(([path]) => String(path).includes("analytics"))).toEqual([]);
 });

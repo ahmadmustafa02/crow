@@ -1,19 +1,30 @@
-import { ArrowLeftRight, Copy, Eye, EyeOff, Undo2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
 
 import { signIn } from "../api/client";
 import type { User } from "../api/types";
 import { CrowMark } from "../components/CrowMark";
+import { CaseStory } from "../components/sign-in/CaseStory";
+import { Watcher } from "../components/sign-in/Watcher";
+import { type Design, DESIGNS, loadDesign, saveDesign } from "../lib/signInDesign";
 
 interface Props {
   notice: string | null;
   onSignedIn: (user: User) => void;
 }
 
+const WELCOME: Record<Design, { title: string; line: string }> = {
+  watcher: { title: "Sign in", line: "Kestrel Pay complaint desk" },
+  light: { title: "Welcome back", line: "Sign in to your Kestrel Pay workspace" },
+};
+
 export function SignIn({ notice, onSignedIn }: Props) {
+  const [design, setDesign] = useState(loadDesign);
   const [isVisible, setIsVisible] = useState(false);
+  const [isTypingPassword, setIsTypingPassword] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const password = useRef<HTMLInputElement>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,15 +39,20 @@ export function SignIn({ notice, onSignedIn }: Props) {
     }
   }
 
+  function choose(chosen: Design) {
+    setDesign(chosen);
+    saveDesign(chosen);
+  }
+
   return (
-    <div className="sign-in">
-      <main className="card sign-in-form">
+    <div className={`sign-in ${design}-design`}>
+      <main className="sign-in-form">
         <div className="brand">
-          <CrowMark size={30} /> Crow
+          <CrowMark size={34} /> Crow
         </div>
         <form onSubmit={submit}>
-          <h1>Welcome back</h1>
-          <p className="muted">Sign in to your Kestrel Pay workspace</p>
+          <h1>{WELCOME[design].title}</h1>
+          <p className="muted">{WELCOME[design].line}</p>
           {notice && !error && <p className="notice">{notice}</p>}
           <label>
             Work email
@@ -46,17 +62,23 @@ export function SignIn({ notice, onSignedIn }: Props) {
             Password
             <span className="password">
               <input
+                ref={password}
                 name="password"
                 type={isVisible ? "text" : "password"}
                 autoComplete="current-password"
                 required
+                onFocus={() => setIsTypingPassword(true)}
+                onBlur={() => setIsTypingPassword(false)}
               />
               <button
                 type="button"
                 aria-label={isVisible ? "Hide password" : "Show password"}
-                onClick={() => setIsVisible(!isVisible)}
+                onClick={() => {
+                  setIsVisible(!isVisible);
+                  password.current?.focus();
+                }}
               >
-                {isVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                {isVisible ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
             </span>
           </label>
@@ -73,31 +95,23 @@ export function SignIn({ notice, onSignedIn }: Props) {
           After 5 wrong passwords the account locks for 15 minutes. Every sign-in is recorded.
         </p>
       </main>
-      <aside className="sign-in-story" aria-hidden="true">
-        <h2>Every failed payment traced. Every reply approved by a person.</h2>
-        <p>
-          Crow follows a payment across your wallet, 1LINK and Raast, explains what went wrong and
-          drafts the reply. You decide what gets sent.
-        </p>
-        <div className="bar critical" style={{ width: "100%" }}>
-          <span className="bar-icon">
-            <ArrowLeftRight size={17} />
-          </span>
-          <b>Stuck</b>
-        </div>
-        <div className="bar at_risk" style={{ width: "82%" }}>
-          <span className="bar-icon">
-            <Copy size={17} />
-          </span>
-          <b>Duplicate</b>
-        </div>
-        <div className="bar normal" style={{ width: "64%" }}>
-          <span className="bar-icon">
-            <Undo2 size={17} />
-          </span>
-          <b>Reversed</b>
-        </div>
-      </aside>
+      {design === "watcher" ? (
+        <Watcher isEyeClosed={isTypingPassword && !isVisible} />
+      ) : (
+        <CaseStory />
+      )}
+      <div className="design-switch" role="group" aria-label="Page design">
+        {(Object.keys(DESIGNS) as Design[]).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === design}
+            onClick={() => choose(name)}
+          >
+            {DESIGNS[name]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

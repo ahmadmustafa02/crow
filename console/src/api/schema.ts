@@ -512,6 +512,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/demo": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Demo Status
+     * @description Return whether the demo is switched on.
+     */
+    get: operations["get_demo_status_demo_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/demo/payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Make Payment
+     * @description Make up a payment with the chosen problem and deliver its records to Crow.
+     */
+    post: operations["make_payment_demo_payments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/demo/complaints": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send Complaint
+     * @description Complain about a payment in the customer's own words, with its receipt attached.
+     */
+    post: operations["send_complaint_demo_complaints_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -966,6 +1026,56 @@ export interface components {
        * Format: date-time
        */
       decided_at: string;
+    };
+    /** @enum {string} */
+    DemoBank: "HBL" | "UBL" | "MCB" | "MEEZAN" | "ALFALAH";
+    /** DemoComplaintIn */
+    DemoComplaintIn: {
+      /**
+       * Payment Id
+       * Format: uuid
+       */
+      payment_id: string;
+      /** Text */
+      text: string;
+    };
+    /** DemoPayment */
+    DemoPayment: {
+      /**
+       * Payment Id
+       * Format: uuid
+       */
+      payment_id: string;
+      /** Amount */
+      amount: string;
+      bank: components["schemas"]["DemoBank"];
+      /**
+       * Paid At
+       * Format: date-time
+       */
+      paid_at: string;
+      /** Sender Account */
+      sender_account: string;
+      /** Reference */
+      reference: string;
+      /**
+       * Records
+       * @description How many records the payment left in the sources.
+       */
+      records: number;
+    };
+    /** DemoPaymentIn */
+    DemoPaymentIn: {
+      /** Amount */
+      amount: number | string;
+      bank: components["schemas"]["DemoBank"];
+      /** @description What goes wrong. It shapes the records and is not stored or told to Crow. */
+      problem: components["schemas"]["DiagnosisLabel"];
+    };
+    /** DemoStatus */
+    DemoStatus: {
+      /** Is Enabled */
+      is_enabled: boolean;
     };
     /**
      * Diagnosis
@@ -2431,6 +2541,92 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Analytics"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_demo_status_demo_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoStatus"];
+        };
+      };
+    };
+  };
+  make_payment_demo_payments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DemoPaymentIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoPayment"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_complaint_demo_complaints_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DemoComplaintIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Case"];
         };
       };
       /** @description Validation Error */

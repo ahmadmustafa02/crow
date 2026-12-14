@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_timeout_seconds: float = Field(default=30, gt=0)
 
+    # Shows the page that makes up a payment with a chosen problem. Never for real customers.
+    demo: bool = False
+
     @model_validator(mode="after")
     def _has_own_secret_in_production(self) -> Self:
         is_set = "token_secret" in self.model_fields_set

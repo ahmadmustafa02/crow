@@ -1,12 +1,13 @@
-import { NavLink, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 
-import { useCase, useDrafts, useSummary, useTimeline } from "../api/queries";
+import { useCase, useCaseAudit, useDrafts, useSummary, useTimeline } from "../api/queries";
 import { AuditTrail } from "../case/AuditTrail";
 import { CaseHeader } from "../case/CaseHeader";
 import { EvidencePack } from "../case/EvidencePack";
 import { Investigation } from "../case/Investigation";
 import { Reply } from "../case/Reply";
 import { Timeline } from "../case/Timeline";
+import { Blocks } from "../components/Blocks";
 import { Problem } from "../components/ui";
 
 const TABS = {
@@ -14,7 +15,7 @@ const TABS = {
   investigation: "Investigation",
   reply: "Reply and approval",
   audit: "Audit trail",
-  evidence: "Evidence pack",
+  evidence: "Evidence",
 };
 
 export function Case() {
@@ -23,24 +24,46 @@ export function Case() {
   const detail = useCase(caseId);
   const timeline = useTimeline(caseId, detail.data?.payment_id);
   const drafts = useDrafts(caseId);
+  const audit = useCaseAudit(caseId);
 
   if (!(tab in TABS)) return <Navigate to={`/cases/${caseId}`} replace />;
   const error = summary.error ?? detail.error ?? timeline.error ?? drafts.error;
-  if (!summary.data || !detail.data || !drafts.data || (detail.data.payment_id && !timeline.data)) {
-    return <main>{error ? <Problem error={error} /> : <p className="muted">Loading…</p>}</main>;
+  if (
+    audit.isLoading ||
+    !summary.data ||
+    !detail.data ||
+    !drafts.data ||
+    (detail.data.payment_id && !timeline.data)
+  ) {
+    return (
+      <main>
+        {error ? (
+          <Problem error={error} />
+        ) : (
+          <>
+            <Blocks height={202} />
+            <Blocks height={40} />
+            <div className="columns main-and-side">
+              <Blocks count={2} height={486} />
+            </div>
+          </>
+        )}
+      </main>
+    );
   }
   return (
     <main>
-      <CaseHeader summary={summary.data} timeline={timeline.data} />
+      <CaseHeader summary={summary.data} />
       <nav className="tabs" aria-label="Case">
         {Object.entries(TABS).map(([path, name]) => (
-          <NavLink
+          <Link
             key={path}
             to={`/cases/${caseId}/${path}`}
-            className={path === tab ? "active" : ""}
+            className="tab"
+            aria-current={path === tab ? "page" : undefined}
           >
-            {name}
-          </NavLink>
+            {name} {path === "audit" && audit.data && <small>{audit.data.length}</small>}
+          </Link>
         ))}
       </nav>
       <Problem error={error} />

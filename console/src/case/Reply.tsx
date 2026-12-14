@@ -1,3 +1,5 @@
+import { Check, CircleCheck, MessageSquare, TriangleAlert } from "lucide-react";
+
 import type { CaseSummary, DraftedReply, PaymentTimeline } from "../api/types";
 import { Card, Pill } from "../components/ui";
 import { clock, dayAndTime, words } from "../lib/format";
@@ -25,74 +27,106 @@ export function Reply({
       </Card>
     );
   }
-  const claims = draft.sentences.filter((sentence) => sentence.event_type !== null);
-  const events = new Map(timeline?.steps.map(({ event }) => [event.id, event]));
-
   return (
-    <>
-      <div className="columns thirds">
-        <Card
-          title="What the customer will receive"
-          aside={<Pill tone="green">{words(draft.channel)}</Pill>}
-        >
-          <div className="phone">
-            <Message draft={draft} />
-          </div>
-          <p className="muted small">{draft.content.length} characters</p>
-        </Card>
-        <Card
-          title="Why each sentence is true"
-          aside={<Pill tone="green">{Math.round(Number(draft.grounding_rate) * 100)}% backed</Pill>}
-        >
-          {claims.map((claim, index) => (
-            <div className="row" key={claim.text}>
-              <span className="number">{index + 1}</span>
-              <div>
-                {claim.event_ids?.map((id) => {
-                  const event = events.get(id);
-                  return (
-                    <div key={id}>
-                      <b>{event ? eventTitle(event) : "Record not found"}</b>
-                      {event && (
-                        <small>
-                          {words(event.source_system)}, {clock(event.occurred_at)}, record{" "}
-                          {event.source_event_id}
-                        </small>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </Card>
+    <div className="columns main-and-side">
+      <div className="stack">
+        <section className="card ai-card">
+          <header className="card-header">
+            <span className="ai-tag">Drafted reply</span>
+            <span className="card-note">{dayAndTime(draft.created_at)}</span>
+          </header>
+          <p className="reply-facts">
+            <MessageSquare size={14} /> {words(draft.channel)}
+            <span>{draft.content.length} characters</span>
+          </p>
+          <Message draft={draft} />
+          <p className="muted">
+            Each number points to the record that proves the sentence, listed under Verification.
+          </p>
+        </section>
+        {earlier.length > 0 && <Earlier drafts={earlier} />}
+      </div>
+      <div className="stack">
         {/* A new draft gets a new panel, so a half-written rejection cannot carry over. */}
         <Approval key={draft.id} draft={draft} summary={summary} />
+        <Verification draft={draft} timeline={timeline} />
       </div>
-      {earlier.length > 0 && (
-        <Card title="Earlier drafts">
-          {earlier.map((old) => (
-            <div className="row" key={old.id}>
-              <div>
-                <p>{old.content}</p>
-                {old.status === "superseded" && (
-                  <small>Not sent, because the payment changed after it was written.</small>
-                )}
-                {old.decisions.map((decision) => (
-                  <small key={decision.decided_at}>
-                    {decision.decision === "reject" ? "Rejected" : "Approved"} by{" "}
-                    {decision.approver_name}, {dayAndTime(decision.decided_at)}
-                    {decision.reason && `. ${words(decision.reason)}`}
-                    {decision.comment && `: ${decision.comment}`}
+    </div>
+  );
+}
+
+function Verification({
+  draft,
+  timeline,
+}: {
+  draft: DraftedReply;
+  timeline: PaymentTimeline | undefined;
+}) {
+  const claims = draft.sentences.filter((sentence) => sentence.event_type !== null);
+  const proved = claims.filter((sentence) => sentence.event_ids.length > 0).length;
+  const events = new Map(timeline?.steps.map(({ event }) => [event.id, event]));
+  const isGrounded = Number(draft.grounding_rate) === 1;
+  return (
+    <Card
+      title="Verification"
+      aside={
+        <Pill tone={isGrounded ? "green" : "yellow"}>
+          {isGrounded ? <CircleCheck size={13} /> : <TriangleAlert size={13} />}
+          {isGrounded ? "Grounded" : "Not grounded"}
+        </Pill>
+      }
+    >
+      <p className="grounding">
+        <strong>{Math.round(Number(draft.grounding_rate) * 100)}%</strong> {proved} of{" "}
+        {claims.length} factual statements cite evidence
+      </p>
+      <ol className="claims">
+        {claims.map((claim) => (
+          <li key={claim.text}>
+            <Check size={16} />
+            <div>
+              {claim.text}
+              {claim.event_ids.map((id) => {
+                const event = events.get(id);
+                return (
+                  <small key={id}>
+                    {event
+                      ? `${eventTitle(event)}, ${clock(event.occurred_at)}, ${event.source_event_id}`
+                      : "Record not found"}
                   </small>
-                ))}
-              </div>
-              <Pill tone="red">{words(old.status)}</Pill>
+                );
+              })}
             </div>
-          ))}
-        </Card>
-      )}
-    </>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+function Earlier({ drafts }: { drafts: DraftedReply[] }) {
+  return (
+    <Card title="Earlier drafts">
+      {drafts.map((old) => (
+        <div className="row" key={old.id}>
+          <div>
+            <p>{old.content}</p>
+            {old.status === "superseded" && (
+              <small>Not sent, because the payment changed after it was written.</small>
+            )}
+            {old.decisions.map((decision) => (
+              <small key={decision.decided_at}>
+                {decision.decision === "reject" ? "Rejected" : "Approved"} by{" "}
+                {decision.approver_name}, {dayAndTime(decision.decided_at)}
+                {decision.reason && `. ${words(decision.reason)}`}
+                {decision.comment && `: ${decision.comment}`}
+              </small>
+            ))}
+          </div>
+          <Pill tone="red">{words(old.status)}</Pill>
+        </div>
+      ))}
+    </Card>
   );
 }
 
@@ -109,14 +143,8 @@ function Message({ draft }: { draft: DraftedReply }) {
       {sentences.map((sentence, index) => (
         <span key={index}>
           {index > 0 && " "}
-          {sentence.event_type === null ? (
-            sentence.text
-          ) : (
-            <>
-              <span className="claim">{sentence.text}</span>
-              <sup>{++claims}</sup>
-            </>
-          )}
+          {sentence.text}
+          {sentence.event_type !== null && <sup>{++claims}</sup>}
         </span>
       ))}
     </div>

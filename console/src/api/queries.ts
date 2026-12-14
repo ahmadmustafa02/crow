@@ -1,16 +1,22 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useSession } from "../auth/session";
+import { canDecide, canReadCases, useSession } from "../auth/session";
 import { get, post } from "./client";
 import type {
+  AgentStatus,
   Analytics,
   AuditRecord,
   AuditVerification,
   Baseline,
   CaseDetail,
   CaseSummary,
+  DemoComplaintIn,
+  DemoPayment,
+  DemoPaymentIn,
+  DemoStatus,
   DraftedReply,
   EvidencePack,
+  OpenedCase,
   PaymentTimeline,
   RejectionReason,
 } from "./types";
@@ -30,8 +36,10 @@ function useLive<T>(key: readonly string[], path: string, isEnabled = true) {
   });
 }
 
-export const useCases = (show: "open" | "finished") =>
-  useLive<CaseSummary[]>(["cases", show], `/cases?show=${show}`);
+export function useCases(show: "open" | "finished") {
+  const { user } = useSession();
+  return useLive<CaseSummary[]>(["cases", show], `/cases?show=${show}`, canReadCases(user));
+}
 
 export const useSummary = (caseId: string) =>
   useLive<CaseSummary>(["case", caseId, "summary"], `/cases/${caseId}/summary`);
@@ -76,6 +84,38 @@ export const useVerification = () =>
     queryKey: ["verification"],
     queryFn: () => get<AuditVerification>("/audit/verify"),
     refetchOnWindowFocus: false,
+  });
+
+/** Whether the agents are running, which every role may see. */
+export const useAgents = () => useLive<AgentStatus>(["agents"], "/agents/status");
+
+/** Stop or restart the agents (BR-29). The reason goes into the audit log. */
+export function useSwitchAgents() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, reason }: { action: "pause" | "resume"; reason: string }) =>
+      post<AgentStatus>(`/agents/${action}`, { reason }),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["agents"] }),
+  });
+}
+
+/** Whether this installation offers the live demo, to those who may use it. */
+export function useDemoStatus() {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ["demo"],
+    queryFn: () => get<DemoStatus>("/demo"),
+    enabled: canDecide(user),
+    staleTime: Infinity,
+  });
+}
+
+export const useMakePayment = () =>
+  useMutation({ mutationFn: (body: DemoPaymentIn) => post<DemoPayment>("/demo/payments", body) });
+
+export const useSendComplaint = () =>
+  useMutation({
+    mutationFn: (body: DemoComplaintIn) => post<OpenedCase>("/demo/complaints", body),
   });
 
 export type Decision =

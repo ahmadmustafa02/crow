@@ -50,6 +50,8 @@ services:
       CROW_LLM_URL:
       CROW_LLM_MODEL:
       CROW_LLM_API_KEY:
+      # "true" in .env shows the live demo page, which makes up payments.
+      CROW_DEMO:
     depends_on:
       postgres:
         condition: service_healthy
