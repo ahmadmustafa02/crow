@@ -1,5 +1,6 @@
 import "@fontsource-variable/figtree";
 import "./styles.css";
+import "./sign-in.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
