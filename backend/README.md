@@ -84,6 +84,23 @@ The switch lives in Redis at `CROW_REDIS_URL`. If Redis cannot be read the agent
 paused. Without the setting the agents always run, which production refuses. At most 30
 replies are drafted a minute (BR-51); the rest wait their turn, oldest case first.
 
+## Measuring the investigator
+
+`python -m app.evaluation` runs complaints with known answers through correlation, linking and
+investigation, and prints precision and recall for the agent next to the rule baseline (BR-59).
+It needs an empty, migrated database of its own, and rolls every case back:
+
+```sh
+export CROW_DATABASE_URL=postgresql+psycopg://crow:crow@localhost:5432/crow_eval
+uv run alembic upgrade head
+uv run python -m app.evaluation --cases 500 --seed 1
+```
+
+Without a configured model only the rules are measured. The scenarios are generated until the
+payment simulator exists; `--file` reads its runs instead, one `Scenario` from
+`app/evaluation/scenario.py` as JSON on each line. Change prompts and thresholds on other seeds
+than the ones you report.
+
 ## Signing in
 
 There is no default account. Add one, which asks for a password of at least 12 characters with
@@ -154,6 +171,7 @@ need a Redis database they may empty, set in `CROW_TEST_REDIS_URL`, for example
 | `app/correlation` | Correlates events into payments, tracks their state, links complaints to them |
 | `app/cases` | Complaint intake and case creation |
 | `app/investigation` | Diagnosing payments; holds the rule baseline the agent is measured against |
+| `app/evaluation` | Scores the investigator and the rule baseline on complaints with known answers |
 | `app/agents` | Runs each linked case as a graph: diagnose, draft, verify, wait for approval |
 | `app/board` | Lists cases by urgency, with each one's deadline |
 | `app/sla` | SBP deadlines in working days, the holiday calendar and urgency bands |
