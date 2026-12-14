@@ -20,7 +20,7 @@ from pydantic import Field, RootModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents import control
-from app.agents.chat_completions import ChatCompletionsProvider
+from app.agents.chat_completions import configured_model
 from app.agents.llm import Message, Model, ModelFailedError, ModelUnavailableError
 from app.agents.payment_records import (
     SETTLED,
@@ -232,12 +232,8 @@ def configured_investigator(
     settings: Settings, client: httpx.AsyncClient, sessionmaker: async_sessionmaker[AsyncSession]
 ) -> Investigator | None:
     """Build the investigator for the configured model, or ``None`` if there is none."""
-    if settings.llm_url is None or settings.llm_model is None:
-        return None
-    provider = ChatCompletionsProvider(
-        client, str(settings.llm_url), settings.llm_model, settings.llm_api_key
-    )
-    return Investigator(Model(provider), settings.llm_model, sessionmaker)
+    configured = configured_model(settings, client)
+    return Investigator(*configured, sessionmaker) if configured else None
 
 
 async def _look_up(step: GetTimeline | SearchPayments, records: PaymentRecords) -> dict[str, Any]:

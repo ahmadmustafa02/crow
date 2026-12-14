@@ -11,7 +11,8 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, SecretStr
 
-from app.agents.llm import Message, ModelUnavailableError, ProviderError
+from app.agents.llm import Message, Model, ModelUnavailableError, ProviderError
+from app.core.config import Settings
 
 # Worth another try. Any other refusal, such as a wrong key or model name, will not go away.
 _TEMPORARY = frozenset(
@@ -70,3 +71,13 @@ def _answer_in(response: httpx.Response) -> str:
     if not isinstance(answer, str):
         raise ProviderError("the response holds no answer")
     return answer
+
+
+def configured_model(settings: Settings, client: httpx.AsyncClient) -> tuple[Model, str] | None:
+    """Return the configured model and its name, or ``None`` if there is none."""
+    if settings.llm_url is None or settings.llm_model is None:
+        return None
+    provider = ChatCompletionsProvider(
+        client, str(settings.llm_url), settings.llm_model, settings.llm_api_key
+    )
+    return Model(provider), settings.llm_model

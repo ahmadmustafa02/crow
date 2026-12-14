@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents import control
+from app.agents.drafting import ReplyWriter
 from app.agents.graph import build_graph
 from app.agents.investigator import (
     MAX_STEPS,
@@ -22,7 +23,6 @@ from app.agents.investigator import (
     Investigator,
 )
 from app.agents.llm import Message, Model, ModelFailedError, ModelUnavailableError
-from app.agents.mock_provider import MockProvider
 from app.agents.runner import advance_cases
 from app.approvals.delivery import MockDelivery
 from app.cases.intake import register
@@ -360,7 +360,7 @@ async def _run_case(office: Office, model: ScriptedModel) -> Case:
     investigator = Investigator(Model(model), "test-model", office.sessionmaker)
     graph = build_graph(
         office.sessionmaker,
-        Model(MockProvider()),
+        ReplyWriter(),
         MockDelivery(),
         InMemorySaver(),
         investigator.investigate_or_use_rules,

@@ -120,3 +120,61 @@ def test_citing_an_unknown_event_blocks() -> None:
 
 def test_reply_that_claims_nothing_does_not_pass() -> None:
     assert _verify(GREETING) == (False, Decimal(0))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Your money has been refunded.",
+        "PKR 45,000 was returned to you.",
+        "HBL received PKR 45,000.",
+        "PKR 45,000 left your account and reached HBL.",
+        "PKR 45,000 left your account and will be back soon.",
+        "PKR 45,000 left your account, but it isn\u2019t lost.",
+        "PKR 45,000 left your account because of a system fault.",
+        "PKR 45,000 left your account and comes back within 3 days.",
+        "PKR 45,000 has not left your account.",
+        "Your PKR 45,000 is in good hands.",
+    ],
+)
+def test_true_citation_does_not_cover_another_statement(text: str) -> None:
+    assert not _verify(_claim(text, "debit", EventType.DEBITED))[0]
+
+
+@pytest.mark.parametrize(
+    ("text", "event_id", "event_type"),
+    [
+        ("We can see that PKR 45,000 was taken from your account.", "debit", EventType.DEBITED),
+        ("It was sent on to HBL at 2:01 pm.", "forward", EventType.FORWARDED),
+        ("HBL didn\u2019t confirm it by 2:02 pm.", "timeout", EventType.TIMED_OUT),
+        ("We had no answer from HBL by 2:02 pm.", "timeout", EventType.TIMED_OUT),
+    ],
+)
+def test_own_words_for_the_cited_event_pass(
+    text: str, event_id: str, event_type: EventType
+) -> None:
+    assert _verify(_claim(text, event_id, event_type))[0]
+
+
+def test_recipients_account_is_never_called_the_customers() -> None:
+    same_bank = event(EventType.CREDITED, 3, beneficiary_institution="JAZZCASH")
+
+    def passes(text: str) -> bool:
+        claim = _claim(text, "credit", EventType.CREDITED)
+        return verify_grounding(
+            Draft(sentences=(claim,)), {"credit": same_bank}, frozenset()
+        ).is_pass
+
+    assert passes("JazzCash credited it at 2:03 pm.")
+    assert not passes("It was credited to your JazzCash account at 2:03 pm.")
+
+
+@pytest.mark.parametrize(
+    ("text", "event_id", "event_type"),
+    [
+        ("PKR 45,000 left your HBL account.", "debit", EventType.DEBITED),
+        ("JazzCash had not confirmed it by 2:02 pm.", "timeout", EventType.TIMED_OUT),
+    ],
+)
+def test_the_two_banks_cannot_be_swapped(text: str, event_id: str, event_type: EventType) -> None:
+    assert not _verify(_claim(text, event_id, event_type))[0]

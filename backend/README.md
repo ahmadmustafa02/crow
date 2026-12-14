@@ -53,12 +53,17 @@ decides on the drafted reply. Its progress is saved in the `agent_runs` schema a
 step, so a waiting case survives a restart. LangGraph creates those tables itself when the
 service starts; Alembic only creates the schema.
 
-Replies are written by a mock provider that fills templates, and nothing is really sent.
+The approved template for a finding decides which facts the customer is told. With a language
+model configured, the model writes the reply from those facts; without one, or while it cannot be
+reached, the template itself is the reply. Either way every sentence is checked against the payment's events, and a draft that
+fails is written again at most twice before the case goes to a person. The audit log keeps which
+of the two wrote the reply. Nothing is really sent yet.
 
-## Investigating with a model
+## Using a language model
 
-Fixed rules make the finding until a language model is configured. Any service with the OpenAI
-chat completions API works, including Gemini, Groq, OpenRouter and a local Ollama:
+Fixed rules make the finding and templates the reply until a language model is configured. Any
+service with the OpenAI chat completions API works, including Gemini, Groq, OpenRouter and a
+local Ollama:
 
 ```sh
 CROW_LLM_URL=https://api.openai.com/v1

@@ -7,9 +7,8 @@ from httpx import AsyncClient
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents.drafting import ReplyWriter
 from app.agents.graph import CaseGraph, build_graph
-from app.agents.llm import Model
-from app.agents.mock_provider import MockProvider
 from app.agents.runner import advance_cases
 from app.approvals.delivery import MockDelivery
 from app.domain.enums import EventType
@@ -25,7 +24,7 @@ class ApiDesk:
         self.client = visitor
         self._sessionmaker = sessionmaker
         self._graph: CaseGraph = build_graph(
-            sessionmaker, Model(MockProvider()), MockDelivery(), InMemorySaver()
+            sessionmaker, ReplyWriter(), MockDelivery(), InMemorySaver()
         )
         self.case_id = ""
 
