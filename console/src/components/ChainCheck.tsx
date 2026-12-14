@@ -2,6 +2,7 @@ import { ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { useVerification } from "../api/queries";
 import { clock } from "../lib/format";
+import { Blocks } from "./Blocks";
 import { Card, Problem } from "./ui";
 
 export function ChainCheck() {
@@ -9,6 +10,7 @@ export function ChainCheck() {
   const result = check.data;
   return (
     <Card title="Chain integrity">
+      {check.isLoading && <Blocks height={68} />}
       {result && (
         <p className={result.is_valid ? "notice good" : "notice error"}>
           {result.is_valid ? <ShieldCheck size={18} /> : <ShieldAlert size={18} />}

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useCases } from "../api/queries";
 import type { CaseSummary, SlaBand } from "../api/types";
 import { useSession } from "../auth/session";
+import { Blocks } from "../components/Blocks";
 import { Band, Card, PageHeader, Pill, Problem } from "../components/ui";
 import { inView, shareUsed } from "../lib/board";
 import { dayAndTime, elapsed, words } from "../lib/format";
@@ -19,6 +20,16 @@ export function Overview() {
         Open complaints against their SBP deadlines, measured in working time.
       </PageHeader>
       <Problem error={open.error ?? finished.error} />
+      {(open.isLoading || finished.isLoading) && (
+        <div className="figures">
+          <Blocks count={6} height={131} />
+        </div>
+      )}
+      {open.isLoading && (
+        <div className="columns main-and-side">
+          <Blocks count={2} height={520} />
+        </div>
+      )}
       {open.data && finished.data && <Figures cases={open.data} finished={finished.data} />}
       {open.data && (
         <div className="columns main-and-side">

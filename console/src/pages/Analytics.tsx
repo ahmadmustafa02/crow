@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { useAnalytics } from "../api/queries";
 import type { Analytics as Figures } from "../api/types";
+import { Blocks } from "../components/Blocks";
 import { Segments } from "../components/Segments";
 import { Card, PageHeader, Problem } from "../components/ui";
 import { elapsed, words } from "../lib/format";
@@ -25,7 +26,7 @@ const STAGE_NAMES: Record<Stage["stage"], string> = {
 /** What went wrong, on which rails, and how long cases took. */
 export function Analytics() {
   const [days, setDays] = useState(30);
-  const { data, error, isPlaceholderData } = useAnalytics(days);
+  const { data, error, isLoading, isPlaceholderData } = useAnalytics(days);
   return (
     <main>
       <PageHeader
@@ -35,6 +36,14 @@ export function Analytics() {
         {data ? summarise(data.cases) : "Where failures come from and how fast they are resolved."}
       </PageHeader>
       <Problem error={error} />
+      {isLoading && (
+        <div className="stack">
+          <div className="columns halves">
+            <Blocks count={2} height={362} />
+          </div>
+          <Blocks height={322} />
+        </div>
+      )}
       {data && (
         <div className={isPlaceholderData ? "stack updating" : "stack"}>
           <div className="columns halves">

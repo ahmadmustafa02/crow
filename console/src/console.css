@@ -434,6 +434,34 @@
   color: var(--ink);
 }
 
+/* Keeps the place of content that is loading. A quick answer comes before it can be seen. */
+.block {
+  display: block;
+  width: 100%;
+  border-radius: 20px;
+  background: var(--surface);
+  animation:
+    appear 0.25s 0.15s both,
+    breathe 1.4s 0.4s ease-in-out infinite alternate;
+}
+:is(.card, .rail, .top-bar) .block {
+  background: linear-gradient(90deg, #eef0f4, #f7f8fa, #eef0f4);
+}
+.rail-group .block {
+  width: 44px;
+  border-radius: 50%;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes breathe {
+  to {
+    filter: brightness(0.97);
+  }
+}
+
 /* Tables */
 .scroll {
   overflow-x: auto;
@@ -1927,7 +1955,8 @@ dialog.drawer {
 }
 @media (prefers-reduced-motion: reduce) {
   .spin,
-  .arrives {
+  .arrives,
+  .block {
     animation: none;
   }
 }

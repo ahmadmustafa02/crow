@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { useAgents, useSwitchAgents } from "../api/queries";
 import type { AgentStatus } from "../api/types";
 import { canResumeAgents, useSession } from "../auth/session";
+import { Blocks } from "../components/Blocks";
 import { ChainCheck } from "../components/ChainCheck";
 import { PageHeader, Pill, Problem } from "../components/ui";
 import { dayAndTime } from "../lib/format";
@@ -17,6 +18,7 @@ export function Agents() {
         Stop the AI agents, and check that the audit log is intact. Every change is recorded.
       </PageHeader>
       <Problem error={agents.error} />
+      {agents.isLoading && <Blocks height={92} />}
       {agents.data && <KillSwitch agents={agents.data} />}
       <ChainCheck />
     </main>

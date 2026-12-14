@@ -87,6 +87,23 @@ test("the menu opens the lists, and the filters show only the cases asked for", 
   await waitFor(() => expect(listed()).toEqual(["CRW-000005"]));
 });
 
+test("nothing is said about the cases before they have loaded", async () => {
+  let answer = () => {};
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+  const reply = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation(async (...request) => {
+    await isAnswered;
+    return reply?.(...request) ?? Response.error();
+  });
+  open("officer");
+
+  expect(screen.queryByText(/No case|Nothing is waiting/)).toBeNull();
+  expect(screen.getByRole("button", { name: "All open" })).toBeTruthy();
+
+  answer();
+  expect(await screen.findByRole("button", { name: "All open 4" })).toBeTruthy();
+});
+
 test("the search field at the top finds a case from any page", async () => {
   open("officer");
   await userEvent.click(await screen.findByRole("link", { name: "Manual review 1" }));
@@ -105,6 +122,7 @@ test("a senior approver sees what waits for the second approval", async () => {
 
 test("pausing the agents needs a reason, and only an administrator restarts them", async () => {
   open("senior_approver");
+  await screen.findByRole("navigation", { name: "Main" });
   await userEvent.click(link("Main", "Agent control"));
   await userEvent.click(await screen.findByRole("switch", { name: "Kill switch" }));
   const pause = screen.getByRole<HTMLButtonElement>("button", { name: "Pause agents" });
@@ -122,8 +140,9 @@ test("pausing the agents needs a reason, and only an administrator restarts them
   expect(screen.getByRole<HTMLButtonElement>("switch").disabled).toBe(true);
 });
 
-test("an administrator is offered no cases and asks for none", () => {
+test("an administrator is offered no cases and asks for none", async () => {
   open("administrator");
+  await screen.findByRole("navigation", { name: "Main" });
 
   expect(link("Main", "Agent control")).toBeTruthy();
   expect(screen.queryByRole("link", { name: /Queue|Manual review|Finished/ })).toBeNull();

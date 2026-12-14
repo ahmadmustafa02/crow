@@ -7,6 +7,7 @@ import { EvidencePack } from "../case/EvidencePack";
 import { Investigation } from "../case/Investigation";
 import { Reply } from "../case/Reply";
 import { Timeline } from "../case/Timeline";
+import { Blocks } from "../components/Blocks";
 import { Problem } from "../components/ui";
 
 const TABS = {
@@ -27,8 +28,28 @@ export function Case() {
 
   if (!(tab in TABS)) return <Navigate to={`/cases/${caseId}`} replace />;
   const error = summary.error ?? detail.error ?? timeline.error ?? drafts.error;
-  if (!summary.data || !detail.data || !drafts.data || (detail.data.payment_id && !timeline.data)) {
-    return <main>{error ? <Problem error={error} /> : <p className="muted">Loading…</p>}</main>;
+  if (
+    audit.isLoading ||
+    !summary.data ||
+    !detail.data ||
+    !drafts.data ||
+    (detail.data.payment_id && !timeline.data)
+  ) {
+    return (
+      <main>
+        {error ? (
+          <Problem error={error} />
+        ) : (
+          <>
+            <Blocks height={202} />
+            <Blocks height={40} />
+            <div className="columns main-and-side">
+              <Blocks count={2} height={486} />
+            </div>
+          </>
+        )}
+      </main>
+    );
   }
   return (
     <main>

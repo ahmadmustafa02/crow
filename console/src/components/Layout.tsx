@@ -21,6 +21,7 @@ import type { CaseSummary, User } from "../api/types";
 import { canPauseAgents, canReadAnalytics, canReadCases, useSession } from "../auth/session";
 import { inView } from "../lib/board";
 import { ROLE_NAMES, dayAndTime, initials } from "../lib/format";
+import { Blocks } from "./Blocks";
 import { CrowMark } from "./CrowMark";
 import { Band } from "./ui";
 
@@ -36,9 +37,13 @@ interface Page {
 export function Layout() {
   const { user, isActive, signOut } = useSession();
   const { pathname } = useLocation();
-  const open = useCases("open").data;
+  const cases = useCases("open");
+  const open = cases.data;
+  const agents = useAgents();
   const demo = useDemoStatus();
   const waiting = open?.filter((item) => inView(item, "waiting", user)).length;
+  // The menu and the bar at the top appear whole, and not one item after the other.
+  const isLoading = cases.isLoading || demo.isLoading || agents.isLoading;
   const groups = pagesFor(user, open, demo.data?.is_enabled ?? false);
   const current = (to: string) =>
     pathname === to || (to === "/" && pathname.startsWith("/cases/")) ? "page" : undefined;
@@ -49,23 +54,29 @@ export function Layout() {
         <Link to="/" className="rail-brand" aria-label="Crow, home">
           <CrowMark size={26} />
         </Link>
-        {groups.map((pages, index) => (
-          <div className="rail-group" key={index}>
-            {pages.map(({ to, name, icon, mark: Icon = icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className="round"
-                title={name}
-                aria-label={name}
-                aria-current={current(to)}
-              >
-                <Icon size={18} />
-                {to === "/" && waiting ? <span className="badge">{waiting}</span> : null}
-              </Link>
-            ))}
+        {isLoading && (
+          <div className="rail-group">
+            <Blocks count={4} height={44} />
           </div>
-        ))}
+        )}
+        {!isLoading &&
+          groups.map((pages, index) => (
+            <div className="rail-group" key={index}>
+              {pages.map(({ to, name, icon, mark: Icon = icon }) => (
+                <Link
+                  key={to}
+                  to={to}
+                  className="round"
+                  title={name}
+                  aria-label={name}
+                  aria-current={current(to)}
+                >
+                  <Icon size={18} />
+                  {to === "/" && waiting ? <span className="badge">{waiting}</span> : null}
+                </Link>
+              ))}
+            </div>
+          ))}
         <button
           className="round rail-end"
           title="Sign out"
@@ -76,26 +87,33 @@ export function Layout() {
         </button>
       </nav>
       <div className="page">
-        <header className="top-bar">
-          <nav aria-label="Main">
-            {groups.flat().map(({ to, name, icon: Icon, count }) => (
-              <Link key={to} to={to} className="tab" aria-current={current(to)}>
-                <Icon size={16} /> {name} {count !== undefined && <small>{count}</small>}
-              </Link>
-            ))}
-          </nav>
-          {canReadCases(user) && <Find />}
-          <span className="spacer" />
-          <AgentsChip />
-          <div className="user">
-            <span className="avatar">{initials(user.name)}</span>
-            <span>
-              <b>{user.name}</b>
-              <small>{ROLE_NAMES[user.role]}</small>
-            </span>
+        {isLoading && (
+          <div className="top-bar">
+            <Blocks height={44} />
           </div>
-          {open && <Reminders cases={open} />}
-        </header>
+        )}
+        {!isLoading && (
+          <header className="top-bar">
+            <nav aria-label="Main">
+              {groups.flat().map(({ to, name, icon: Icon, count }) => (
+                <Link key={to} to={to} className="tab" aria-current={current(to)}>
+                  <Icon size={16} /> {name} {count !== undefined && <small>{count}</small>}
+                </Link>
+              ))}
+            </nav>
+            {canReadCases(user) && <Find />}
+            <span className="spacer" />
+            <AgentsChip />
+            <div className="user">
+              <span className="avatar">{initials(user.name)}</span>
+              <span>
+                <b>{user.name}</b>
+                <small>{ROLE_NAMES[user.role]}</small>
+              </span>
+            </div>
+            {open && <Reminders cases={open} />}
+          </header>
+        )}
         <PausedBanner />
         {!isActive && <p className="notice">Updates are paused while you are away.</p>}
         <Outlet />

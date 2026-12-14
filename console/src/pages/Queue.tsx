@@ -5,6 +5,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useCases } from "../api/queries";
 import type { CaseSummary, SlaBand } from "../api/types";
 import { canDecide, useSession } from "../auth/session";
+import { Blocks } from "../components/Blocks";
 import { CaseTable } from "../components/CaseTable";
 import { LabelIcon } from "../components/LabelIcon";
 import { Segments } from "../components/Segments";
@@ -59,7 +60,8 @@ export function Queue() {
   const cases = open.data ?? [];
   const urgent = cases.filter((item) => !band || item.sla_band === band).slice(0, ON_BOARD);
   const listed = cases.filter((item) => inView(item, view, user) && matches(item, typed));
-  const count = (name: View) => cases.filter((item) => inView(item, name, user)).length;
+  const count = (name: View) =>
+    isLoaded ? cases.filter((item) => inView(item, name, user)).length : undefined;
 
   function look({ show = "all", find = "" }: Wanted) {
     const next = new URLSearchParams();
@@ -96,12 +98,18 @@ export function Queue() {
           </Link>
         </header>
         <Problem error={open.error} />
+        {open.isLoading && (
+          <div className="board">
+            <Blocks height={49} />
+            <Blocks count={ON_BOARD} height={58} />
+          </div>
+        )}
         {isLoaded && <Board cases={urgent} isFiltered={band !== ""} />}
       </section>
 
       <div className="columns queue-cards">
-        <DueNext cases={cases} />
-        <Waiting cases={cases.filter((item) => inView(item, "waiting", user))} />
+        <DueNext cases={open.data} />
+        <Waiting cases={open.data?.filter((item) => inView(item, "waiting", user))} />
         <LookUp onLook={look} />
       </div>
 
@@ -120,10 +128,11 @@ export function Queue() {
                 count: count("waiting"),
               },
               { value: "person", name: "Needs a person", count: count("person") },
-              { value: "all", name: "All open", count: cases.length },
+              { value: "all", name: "All open", count: open.data?.length },
             ]}
           />
         </header>
+        {open.isLoading && <Blocks count={8} height={38} />}
         {isLoaded && listed.length === 0 && <p className="empty">No open case matches.</p>}
         {listed.length > 0 && <CaseTable cases={listed} />}
       </section>
@@ -131,7 +140,7 @@ export function Queue() {
   );
 }
 
-function DueNext({ cases }: { cases: CaseSummary[] }) {
+function DueNext({ cases }: { cases: CaseSummary[] | undefined }) {
   return (
     <Card
       title="Due next"
@@ -141,8 +150,9 @@ function DueNext({ cases }: { cases: CaseSummary[] }) {
         </Link>
       }
     >
-      {cases.length === 0 && <p className="muted">No case is open.</p>}
-      {cases.slice(0, 2).map((item) => (
+      {!cases && <Blocks count={2} height={122} />}
+      {cases?.length === 0 && <p className="muted">No case is open.</p>}
+      {cases?.slice(0, 2).map((item) => (
         <Link key={item.id} to={`/cases/${item.id}`} className={`due ${item.sla_band}`}>
           <span className="due-top">
             <strong>
@@ -164,7 +174,7 @@ function DueNext({ cases }: { cases: CaseSummary[] }) {
   );
 }
 
-function Waiting({ cases }: { cases: CaseSummary[] }) {
+function Waiting({ cases }: { cases: CaseSummary[] | undefined }) {
   const { user } = useSession();
   return (
     <Card
@@ -175,9 +185,10 @@ function Waiting({ cases }: { cases: CaseSummary[] }) {
         </Link>
       }
     >
-      {cases.length === 0 && <p className="muted">Nothing is waiting.</p>}
+      {cases?.length === 0 && <p className="muted">Nothing is waiting.</p>}
       <div className="people">
-        {cases.slice(0, 4).map((item) => (
+        {!cases && <Blocks count={4} height={162} />}
+        {cases?.slice(0, 4).map((item) => (
           <Link key={item.id} to={`/cases/${item.id}/reply`}>
             <CustomerAvatar reference={item.customer_reference} />
             <b>{item.reference}</b>
