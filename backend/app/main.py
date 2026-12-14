@@ -35,6 +35,7 @@ from app.api import (
     evidence,
     health,
     payments,
+    reconciliation,
 )
 from app.api.access import authorise
 from app.api.errors import invalid_request
@@ -143,6 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         evidence,
         analytics,
         control_room,
+        reconciliation,
         demo,
     ):
         app.include_router(module.router, dependencies=[Depends(authorise)])

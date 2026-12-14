@@ -195,3 +195,23 @@ class NoticeKind(StrEnum):
 
     DELAY = "delay"
     ARRIVAL = "arrival"
+
+
+class DifferenceKind(StrEnum):
+    """How a payment in a rail's settlement file differs from our own record of it."""
+
+    MISSING = "missing"
+    """It was confirmed to us, but the file does not have it."""
+    UNKNOWN = "unknown"
+    """The file has it, but we never sent it."""
+    PAID_TWICE = "paid_twice"
+    """The file has it more than once."""
+    WRONG_AMOUNT = "wrong_amount"
+    REFUNDED = "refunded"
+    """It failed or was returned, but the file says that it was paid out."""
+    FOUND = "found"
+    """No answer ever reached us, and the file shows that it was paid out."""
+
+    @property
+    def costs_money(self) -> bool:
+        return self is not DifferenceKind.FOUND

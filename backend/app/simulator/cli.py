@@ -15,7 +15,7 @@ import httpx
 
 from app.api.events import MAX_BATCH_SIZE
 from app.correlation.rules import PAKISTAN_TIME
-from app.simulator.generate import Run, simulate
+from app.simulator.generate import DEFAULT_MIX, ORDINARY_MIX, Run, simulate
 
 DEFAULT_START = datetime(2026, 10, 20, tzinfo=PAKISTAN_TIME)
 
@@ -89,12 +89,22 @@ def main(argv: list[str] | None = None) -> None:
     run_command.add_argument("--days", type=int, default=1, help="days the payments span")
     run_command.add_argument("--api", default="http://localhost:8000")
     run_command.add_argument("--out", type=Path, default=Path("sim-runs"))
+    run_command.add_argument(
+        "--ordinary", action="store_true", help="a normal day: few failures and no complaints"
+    )
     run_command.add_argument("--dry-run", action="store_true", help="only write the files")
     args = parser.parse_args(argv)
 
     if args.start.tzinfo is None:
         args.start = args.start.replace(tzinfo=PAKISTAN_TIME)
-    run = simulate(seed=args.seed, payments=args.n, start=args.start, days=args.days)
+    run = simulate(
+        seed=args.seed,
+        payments=args.n,
+        start=args.start,
+        days=args.days,
+        mix=ORDINARY_MIX if args.ordinary else DEFAULT_MIX,
+        has_complaints=not args.ordinary,
+    )
     if run.last_moment > datetime.now(UTC):
         sys.exit("the run would end in the future, which Crow refuses: choose an earlier --start")
     out = args.out / f"seed-{args.seed}"

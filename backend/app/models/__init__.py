@@ -10,6 +10,7 @@ from app.models.incident import Incident, IncidentNotice, IncidentPayment
 from app.models.link_candidate import LinkCandidate
 from app.models.payment import Payment
 from app.models.quarantined_record import QuarantinedRecord
+from app.models.reconciliation import Reconciliation, ReconciliationDifference
 from app.models.user import User, UserSession
 
 __all__ = [
@@ -26,6 +27,8 @@ __all__ = [
     "LinkCandidate",
     "Payment",
     "QuarantinedRecord",
+    "Reconciliation",
+    "ReconciliationDifference",
     "User",
     "UserSession",
 ]

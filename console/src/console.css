@@ -1917,6 +1917,23 @@ dialog.drawer {
     padding: 0 10px;
   }
 }
+@media (max-width: 1600px) {
+  .top-bar nav:has(> :nth-child(9)) {
+    gap: 5px;
+  }
+  .top-bar nav:has(> :nth-child(9)) .tab {
+    padding: 0 11px;
+  }
+}
+@media (max-width: 1400px) {
+  .top-bar nav:has(> :nth-child(9)) {
+    gap: 4px;
+  }
+  .top-bar nav:has(> :nth-child(9)) .tab {
+    padding: 0 8px;
+    font-size: 13.5px;
+  }
+}
 @media (max-width: 1280px) {
   .top-bar .user > :last-child {
     display: none;

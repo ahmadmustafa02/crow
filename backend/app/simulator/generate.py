@@ -35,6 +35,13 @@ DEFAULT_MIX: Mapping[DiagnosisLabel, float] = {
     NO_FAULT: 0.03,
 }
 
+# A normal day, on which nearly every payment arrives.
+ORDINARY_MIX: Mapping[DiagnosisLabel, float] = {
+    STUCK: 0.002,
+    REVERSED: 0.01,
+    CREDITED_LATE: 0.004,
+}
+
 INSTITUTION = "KESTREL"
 """The EMI running Crow. Every payment is sent by one of its wallets."""
 
@@ -124,7 +131,8 @@ class Run:
     @property
     def last_moment(self) -> datetime:
         """The latest time in the run. Crow refuses events and complaints from the future."""
-        return max(complaint.received_at for complaint in self.complaints)
+        moments = [complaint.received_at for complaint in self.complaints]
+        return max(moments + [event.occurred_at for event in self.events()])
 
 
 def simulate(
@@ -134,6 +142,7 @@ def simulate(
     start: datetime,
     days: int = 1,
     mix: Mapping[DiagnosisLabel, float] = DEFAULT_MIX,
+    has_complaints: bool = True,
 ) -> Run:
     """Make ``payments`` payments from ``start`` on. The same arguments give the same run."""
     rng = random.Random(seed)  # noqa: S311  Seeded on purpose; nothing secret is made.
@@ -166,7 +175,7 @@ def simulate(
             records = payment.records + again.records
             run.labels.append(payment.label(DUPLICATE, None))
         complaint_id = None
-        if outcome is not None:
+        if outcome is not None and has_complaints:
             complaint_id = f"SIM{seed}-C{number:06d}"
             complaint = complaint_about.complaint(outcome, complaint_id)
             run.complaints.append(complaint)

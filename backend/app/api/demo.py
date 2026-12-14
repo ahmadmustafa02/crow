@@ -7,7 +7,8 @@ The customer's app runs on a real phone that opened the officer's code, or on th
 screen. Both use the endpoints below.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from random import SystemRandom
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -17,11 +18,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.cases.intake import register
 from app.correlation.ingest import ingest
+from app.correlation.rules import PAKISTAN_TIME
 from app.correlation.timeline import load_events
 from app.db.session import SessionDep
-from app.domain.enums import ActionStatus, ComplaintChannel, EventType, SlaCategory
+from app.domain.enums import ActionStatus, ComplaintChannel, EventType, Rail, SlaCategory
 from app.models import DraftedAction, Payment
 from app.monitoring.routes import Route
+from app.reconciliation.checks import read_payments
+from app.reconciliation.claim import RAIL_NAMES
+from app.reconciliation.settlement_file import write_file
 from app.schemas import Case, ComplaintIn
 from app.schemas.control_room import SilencedRoute, TrafficChange, TrafficStatus
 from app.schemas.demo import (
@@ -32,11 +37,15 @@ from app.schemas.demo import (
     DemoPhone,
     DemoStatus,
 )
+from app.schemas.reconciliation import SettlementFileOut
 from app.simulator.live import live_payment
 from app.simulator.phones import Phone, Phones, Round
+from app.simulator.settlement import FEWEST_PAYMENTS, make_lines
 from app.simulator.traffic import Traffic
 
 router = APIRouter(prefix="/demo", tags=["demo"])
+
+_DAYS_SEARCHED = 14
 
 
 @router.get("")
@@ -138,6 +147,27 @@ async def change_traffic(change: TrafficChange, request: Request) -> TrafficStat
     else:
         traffic.stop()
     return _describe_traffic(traffic)
+
+
+@router.get("/settlement-files/{rail}")
+async def get_settlement_file(
+    rail: Rail, request: Request, session: SessionDep
+) -> SettlementFileOut:
+    """Make the file that a rail would send for our latest busy day, with mistakes in it."""
+    _require_demo(request)
+    if rail not in RAIL_NAMES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="this rail sends no file")
+    today = datetime.now(PAKISTAN_TIME).date()
+    for days_ago in range(1, _DAYS_SEARCHED + 1):
+        day = today - timedelta(days=days_ago)
+        payments = await read_payments(session, rail, day)
+        if sum(one.is_of_the_day and one.has_arrived for one in payments) < FEWEST_PAYMENTS:
+            continue
+        return SettlementFileOut(
+            file_name=f"{RAIL_NAMES[rail].lower()}-settlement-{day.isoformat()}.csv",
+            content=write_file(rail, make_lines(payments, SystemRandom())),
+        )
+    raise HTTPException(status.HTTP_409_CONFLICT, detail="no finished day has enough payments yet")
 
 
 def _describe_traffic(traffic: Traffic) -> TrafficStatus:

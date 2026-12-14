@@ -2,6 +2,7 @@ import {
   Bell,
   ChartColumn,
   CircleCheck,
+  FileSearch,
   FlaskConical,
   Gauge,
   GitCompareArrows,
@@ -128,6 +129,7 @@ function pagesFor(user: User, open: CaseSummary[] | undefined, hasDemo: boolean)
   const cases: Page[] = [
     { to: "/", name: "Queue", icon: Inbox, mark: House },
     { to: "/control-room", name: "Control room", icon: Radar },
+    { to: "/missing-money", name: "Missing money", icon: FileSearch },
     {
       to: "/review",
       name: "Manual review",

@@ -5,6 +5,7 @@ import { getFile } from "../api/client";
 import { useCreatePack, usePacks } from "../api/queries";
 import type { CaseSummary, EvidencePack as Pack } from "../api/types";
 import { Card, Pill, Problem } from "../components/ui";
+import { save } from "../lib/files";
 import { dayAndTime } from "../lib/format";
 
 const CONTENTS = [
@@ -98,12 +99,4 @@ export function EvidencePack({ summary }: { summary: CaseSummary }) {
       </div>
     </div>
   );
-}
-
-function save(file: Blob, name: string): void {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
