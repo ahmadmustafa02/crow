@@ -10,6 +10,8 @@ import type {
   Baseline,
   CaseDetail,
   CaseSummary,
+  Check,
+  CheckSummary,
   ControlRoom,
   DemoChat,
   DemoPaymentIn,
@@ -177,6 +179,35 @@ export function useApproveNotice() {
       }),
     onSuccess: (room) => queries.setQueryData(["control-room"], room),
     onError: () => queries.invalidateQueries({ queryKey: ["control-room"] }),
+  });
+}
+
+export const useChecks = () => useLive<CheckSummary[]>(["checks"], "/reconciliations");
+
+export const useCheck = (id: string | null) =>
+  useLive<Check>(["check", id ?? ""], `/reconciliations/${id}`, id !== null);
+
+/** Compare a rail's settlement file with our own payments. */
+export function useCheckFile() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) =>
+      post<Check>("/reconciliations", { file_name: file.name, content: await file.text() }),
+    onSuccess: (check) => {
+      queries.setQueryData(["check", check.id], check);
+      return queries.invalidateQueries({ queryKey: ["checks"] });
+    },
+  });
+}
+
+/** Send the claim to the rail, as it was on the screen (BR-28). */
+export function useApproveClaim() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, claim_hash }: Check) =>
+      post<Check>(`/reconciliations/${id}/claim`, { claim_hash }),
+    onSuccess: (check) => queries.setQueryData(["check", check.id], check),
+    onError: (_error, { id }) => queries.invalidateQueries({ queryKey: ["check", id] }),
   });
 }
 

@@ -552,6 +552,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/reconciliations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Checks
+     * @description List the latest checks, newest first.
+     */
+    get: operations["list_checks_reconciliations_get"];
+    put?: never;
+    /**
+     * Check File
+     * @description Compare a settlement file with our payments of its day.
+     */
+    post: operations["check_file_reconciliations_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/reconciliations/{check_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Check
+     * @description Return a check with every payment that does not agree.
+     */
+    get: operations["get_check_reconciliations__check_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/reconciliations/{check_id}/claim": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve Claim
+     * @description Approve exactly the claim that was shown, and send it to the rail.
+     */
+    post: operations["approve_claim_reconciliations__check_id__claim_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/demo": {
     parameters: {
       query?: never;
@@ -718,6 +782,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/demo/settlement-files/{rail}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Settlement File
+     * @description Make the file that a rail would send for our latest busy day, with mistakes in it.
+     */
+    get: operations["get_settlement_file_demo_settlement_files__rail__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -787,6 +871,11 @@ export interface components {
      * @enum {string}
      */
     ApprovalDecision: "approve" | "reject";
+    /** ApproveClaim */
+    ApproveClaim: {
+      /** Claim Hash */
+      claim_hash: string;
+    };
     /** ApproveNotice */
     ApproveNotice: {
       /** Content Hash */
@@ -1020,6 +1109,80 @@ export interface components {
      * @enum {string}
      */
     ChainBreak: "content_changed" | "link_broken";
+    /** Check */
+    Check: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Reference */
+      reference: string;
+      rail: components["schemas"]["Rail"];
+      /**
+       * Day
+       * Format: date
+       */
+      day: string;
+      /**
+       * Checked At
+       * Format: date-time
+       */
+      checked_at: string;
+      /** Payments */
+      payments: number;
+      /** Agreed */
+      agreed: number;
+      /** File Name */
+      file_name: string;
+      /** Checked By */
+      checked_by: string;
+      /**
+       * Amount
+       * @description Of the day's payments that arrived.
+       */
+      amount: string;
+      /**
+       * Gap
+       * @description The money that is off.
+       */
+      gap: string;
+      /** Differences */
+      differences: components["schemas"]["FileDifference"][];
+      /** Claim */
+      claim: string | null;
+      /** Claim Hash */
+      claim_hash: string | null;
+      /** Claimed At */
+      claimed_at: string | null;
+      /** Claimed By */
+      claimed_by: string | null;
+    };
+    /** CheckSummary */
+    CheckSummary: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Reference */
+      reference: string;
+      rail: components["schemas"]["Rail"];
+      /**
+       * Day
+       * Format: date
+       */
+      day: string;
+      /**
+       * Checked At
+       * Format: date-time
+       */
+      checked_at: string;
+      /** Payments */
+      payments: number;
+      /** Agreed */
+      agreed: number;
+    };
     /** Complaint */
     Complaint: {
       /**
@@ -1305,6 +1468,12 @@ export interface components {
      * @enum {string}
      */
     DiagnosisLabel: "stuck" | "reversed" | "credited_late" | "duplicate" | "no_fault";
+    /**
+     * DifferenceKind
+     * @description How a payment in a rail's settlement file differs from our own record of it.
+     * @enum {string}
+     */
+    DifferenceKind: "missing" | "unknown" | "paid_twice" | "wrong_amount" | "refunded" | "found";
     /** DraftedReply */
     DraftedReply: {
       /**
@@ -1522,6 +1691,48 @@ export interface components {
       label: components["schemas"]["DiagnosisLabel"];
       /** Cases */
       cases: number;
+    };
+    /** FileDifference */
+    FileDifference: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Position
+       * @description Its place among the compared payments, from 0.
+       */
+      position: number;
+      kind: components["schemas"]["DifferenceKind"];
+      /** Reference */
+      reference: string;
+      /** Bank */
+      bank: string;
+      /**
+       * Sent At
+       * Format: date-time
+       */
+      sent_at: string;
+      /** Our Amount */
+      our_amount: string | null;
+      /** File Amount */
+      file_amount: string | null;
+      /**
+       * Gap
+       * @description The money that is off.
+       */
+      gap: string;
+      /**
+       * Claimed In
+       * @description The check whose claim reported it.
+       */
+      claimed_in: string | null;
+      /**
+       * Case Id
+       * @description The case of a complaint about this payment.
+       */
+      case_id: string | null;
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1863,6 +2074,20 @@ export interface components {
       event_ids: string[];
       /** @description What the sentence says happened, if it states a fact. */
       event_type?: components["schemas"]["EventType"] | null;
+    };
+    /** SettlementFileIn */
+    SettlementFileIn: {
+      /** File Name */
+      file_name: string;
+      /** Content */
+      content: string;
+    };
+    /** SettlementFileOut */
+    SettlementFileOut: {
+      /** File Name */
+      file_name: string;
+      /** Content */
+      content: string;
     };
     /** SilencedRoute */
     SilencedRoute: {
@@ -3016,6 +3241,146 @@ export interface operations {
       };
     };
   };
+  list_checks_reconciliations_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CheckSummary"][];
+        };
+      };
+    };
+  };
+  check_file_reconciliations_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SettlementFileIn"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Check"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_check_reconciliations__check_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        check_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Check"];
+        };
+      };
+      /** @description Check not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  approve_claim_reconciliations__check_id__claim_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        check_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApproveClaim"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Check"];
+        };
+      };
+      /** @description Check not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Changed, already sent or out of date */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_demo_status_demo_get: {
     parameters: {
       query?: never;
@@ -3259,6 +3624,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["TrafficStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_settlement_file_demo_settlement_files__rail__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        rail: components["schemas"]["Rail"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SettlementFileOut"];
         };
       };
       /** @description Validation Error */

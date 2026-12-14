@@ -4,7 +4,7 @@ import { useApproveNotice } from "../../api/queries";
 import type { ControlRoom } from "../../api/types";
 import { canDecide, useSession } from "../../auth/session";
 import { clock, dayAndTime } from "../../lib/format";
-import { type Step, type Story, tell } from "../../lib/incident";
+import { type Mood, type Step, tell } from "../../lib/incident";
 import { BANKS } from "../../lib/routeMap";
 import { Problem } from "../ui";
 
@@ -16,7 +16,7 @@ export function Crow({ room }: { room: ControlRoom }) {
   const { notice } = story;
   return (
     <aside className={`card crow-panel ${story.mood}`} aria-label="Crow">
-      <CrowHead story={story} />
+      <CrowHead mood={story.mood} bank={story.bank} />
       <div className="crow-says">
         <div role="status">
           <h2>{story.title}</h2>
@@ -63,7 +63,7 @@ export function Crow({ room }: { room: ControlRoom }) {
   );
 }
 
-function StepLine({ step, isPast }: { step: Step; isPast: boolean }) {
+export function StepLine({ step, isPast = false }: { step: Step; isPast?: boolean }) {
   return (
     <li className={step.state}>
       <i aria-hidden="true">
@@ -80,8 +80,8 @@ function StepLine({ step, isPast }: { step: Step; isPast: boolean }) {
   );
 }
 
-/** The same crow as on the sign-in page, turned to face the map. */
-function CrowHead({ story: { mood, bank } }: { story: Story }) {
+/** The same crow as on the sign-in page, turned to face what it watches. */
+export function CrowHead({ mood, bank = null }: { mood: Mood; bank?: string | null }) {
   // The drawing is mirrored, so a positive x looks to the left, where the map is.
   const look = bank
     ? { transform: `translate(32px, ${-20 + BANKS.indexOf(bank) * 10}px)` }

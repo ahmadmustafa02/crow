@@ -24,6 +24,7 @@ from app.api import (
     events,
     evidence,
     payments,
+    reconciliation,
 )
 from app.auth.permissions import PERMISSIONS, Permission
 from app.auth.sessions import find_active_user
@@ -62,6 +63,10 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     payments.get_timeline: Permission.READ_CASES,
     control_room.get_control_room: Permission.READ_CASES,
     control_room.approve_message: Permission.DECIDE_REPLIES,
+    reconciliation.list_checks: Permission.READ_CASES,
+    reconciliation.get_check: Permission.READ_CASES,
+    reconciliation.check_file: Permission.DECIDE_REPLIES,
+    reconciliation.approve_claim: Permission.DECIDE_REPLIES,
     # The demo ends with a decision on the reply, so it is for those who may take one.
     demo.get_demo_status: Permission.DECIDE_REPLIES,
     demo.add_phone: Permission.DECIDE_REPLIES,
@@ -69,6 +74,7 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     demo.start_round: Permission.DECIDE_REPLIES,
     demo.get_traffic: Permission.DECIDE_REPLIES,
     demo.change_traffic: Permission.DECIDE_REPLIES,
+    demo.get_settlement_file: Permission.DECIDE_REPLIES,
     drafts.list_drafts: Permission.READ_CASES,
     drafts.approve_draft: Permission.DECIDE_REPLIES,
     drafts.reject_draft: Permission.DECIDE_REPLIES,

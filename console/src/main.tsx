@@ -3,6 +3,7 @@ import "./styles.css";
 import "./sign-in.css";
 import "./console.css";
 import "./control-room.css";
+import "./missing-money.css";
 import "./customer.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

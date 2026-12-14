@@ -14,6 +14,7 @@ import { Case } from "./pages/Case";
 import { ControlRoom } from "./pages/ControlRoom";
 import { Demo } from "./pages/Demo";
 import { Finished, ManualReview } from "./pages/Lists";
+import { MissingMoney } from "./pages/MissingMoney";
 import { Overview } from "./pages/Overview";
 import { Queue } from "./pages/Queue";
 
@@ -26,6 +27,7 @@ export function App() {
           <>
             <Route index element={<Queue />} />
             <Route path="control-room" element={<ControlRoom />} />
+            <Route path="missing-money" element={<MissingMoney />} />
             <Route path="review" element={<ManualReview />} />
             <Route path="finished" element={<Finished />} />
             <Route path="cases/:caseId/:tab?" element={<Case />} />
