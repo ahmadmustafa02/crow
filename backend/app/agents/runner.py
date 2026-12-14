@@ -22,11 +22,11 @@ from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agents.chat_completions import configured_model
 from app.agents.control import AgentsPausedError, is_paused
+from app.agents.drafting import ReplyWriter
 from app.agents.graph import CaseGraph, build_graph, hand_to_person
 from app.agents.investigator import by_rules, configured_investigator
-from app.agents.llm import Model
-from app.agents.mock_provider import MockProvider
 from app.agents.waiting import is_processing
 from app.approvals.delivery import MockDelivery
 from app.approvals.execution import NotApprovedError
@@ -58,7 +58,7 @@ async def serve_cases(settings: Settings, sessionmaker: async_sessionmaker[Async
         investigator = configured_investigator(settings, client, sessionmaker)
         graph = build_graph(
             sessionmaker,
-            Model(MockProvider()),
+            ReplyWriter(*(configured_model(settings, client) or ())),
             MockDelivery(),
             checkpointer,
             investigator.investigate_or_use_rules if investigator else by_rules,

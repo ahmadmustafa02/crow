@@ -15,9 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import audit
 from app.agents import control
+from app.agents.drafting import ReplyWriter
 from app.agents.graph import CaseGraph, build_graph
-from app.agents.llm import LLMProvider, Message, Model
-from app.agents.mock_provider import MockProvider
+from app.agents.investigator import Finding, Investigate, by_rules
+from app.agents.llm import Message, Model, ProviderError
 from app.agents.runner import advance, advance_cases, open_checkpointer
 from app.approvals.execution import execute
 from app.approvals.service import (
@@ -41,7 +42,7 @@ from app.domain.enums import (
     RejectionReason,
     Role,
 )
-from app.models import AuditEntry, Case, DraftedAction, Payment
+from app.models import AuditEntry, Case, Complaint, DraftedAction, Event, Payment
 from tests.factories import complaint_in, event_in
 from tests.factories import user as make_user
 
@@ -73,11 +74,13 @@ class Desk:
         self.session = session
         self.sessionmaker = sessionmaker
         self.outbox = Outbox()
-        self.graph = self.build(MockProvider(), InMemorySaver())
+        self.graph = self.build(ReplyWriter(), InMemorySaver())
         self.case: Case
 
-    def build(self, provider: LLMProvider, saver: Any) -> CaseGraph:
-        return build_graph(self.sessionmaker, Model(provider), self.outbox, saver)
+    def build(
+        self, writer: ReplyWriter, saver: Any, investigate: Investigate = by_rules
+    ) -> CaseGraph:
+        return build_graph(self.sessionmaker, writer, self.outbox, saver, investigate)
 
     async def open_case(self, amount: int = 45_000, **complaint: Any) -> None:
         paid = {"amount": Decimal(amount)}
@@ -438,6 +441,82 @@ async def test_payment_that_never_moved_money_goes_to_a_person(desk: Desk) -> No
     assert await desk.run() is CaseStatus.MANUAL_HANDLING
 
 
+MODEL = "test-model"
+
+
+async def by_model(
+    payment: Payment, events: Sequence[Event], complaints: Sequence[Complaint], now: datetime
+) -> Finding | None:
+    """The right finding, as if a model had made it."""
+    finding = await by_rules(payment, events, complaints, now)
+    assert finding is not None
+    return Finding(finding.diagnosis.model_copy(update={"source": MODEL}))
+
+
+class OwnWords:
+    """Writes the reply in its own words, or cannot be reached."""
+
+    def __init__(self, *, is_down: bool = False) -> None:
+        self.calls = 0
+        self._is_down = is_down
+
+    async def complete(self, messages: Sequence[Message], schema: type[BaseModel]) -> str:
+        self.calls += 1
+        if self._is_down:
+            raise ProviderError("down")
+        request = json.loads(messages[1].content)
+        words = (
+            "We can see that PKR 45,000 left your JazzCash account.",
+            "Then it was sent to HBL.",
+            "HBL had not confirmed it by 2:02 pm.",
+        )
+        claims = [
+            {"text": text, "event_ids": [fact["id"]], "event_type": fact["event_type"]}
+            for text, fact in zip(words, request["facts"], strict=True)
+        ]
+        phrases = [{"text": text} for text in (request["opening"], *request["closing"])]
+        return json.dumps({"sentences": [phrases[0], *claims, *phrases[1:]]})
+
+
+async def _writer_in_the_log(desk: Desk) -> str:
+    statement = select(AuditEntry.detail).where(AuditEntry.action == "draft.proposed")
+    detail = (await desk.session.scalars(statement)).one()
+    return str(detail["written_by"])
+
+
+async def test_model_words_the_reply_that_waits_for_approval(desk: Desk) -> None:
+    desk.graph = desk.build(ReplyWriter(Model(OwnWords()), MODEL), InMemorySaver(), by_model)
+    await desk.open_case()
+
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+
+    assert "We can see that PKR 45,000 left your JazzCash account." in (await desk.action()).content
+    assert await _writer_in_the_log(desk) == MODEL
+
+
+async def test_template_is_used_while_the_model_is_down(desk: Desk) -> None:
+    async def no_wait(_: float) -> None:
+        pass
+
+    model = Model(OwnWords(is_down=True), no_wait)
+    desk.graph = desk.build(ReplyWriter(model, MODEL), InMemorySaver(), by_model)
+    await desk.open_case()
+
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+
+    assert await _writer_in_the_log(desk) == "template"
+
+
+async def test_model_is_not_asked_again_when_the_rules_had_to_step_in(desk: Desk) -> None:
+    provider = OwnWords()
+    desk.graph = desk.build(ReplyWriter(Model(provider), MODEL), InMemorySaver())
+    await desk.open_case()
+
+    assert await desk.run() is CaseStatus.AWAITING_APPROVAL
+
+    assert provider.calls == 0
+
+
 class WrongAmount:
     """Claims more than the customer sent, however often it is corrected."""
 
@@ -452,7 +531,7 @@ class WrongAmount:
 
 async def test_unproved_draft_is_redrafted_twice_and_then_handed_over(desk: Desk) -> None:
     provider = WrongAmount()
-    desk.graph = desk.build(provider, InMemorySaver())
+    desk.graph = desk.build(ReplyWriter(Model(provider), MODEL), InMemorySaver(), by_model)
     await desk.open_case()
 
     assert await desk.run() is CaseStatus.MANUAL_HANDLING
@@ -487,14 +566,14 @@ async def test_paused_agents_finish_nothing_until_switched_on(
 async def test_waiting_case_survives_a_restart(checkpoint_settings: Settings, desk: Desk) -> None:
     await desk.open_case()
     async with open_checkpointer(checkpoint_settings) as before:
-        desk.graph = desk.build(MockProvider(), before)
+        desk.graph = desk.build(ReplyWriter(), before)
         assert await desk.run() is CaseStatus.AWAITING_APPROVAL
     action = await desk.action()
 
     # Approved while nothing is running, then picked up by a new process.
     await approve(desk.session, action.id, OFFICER, action.content_hash)
     async with open_checkpointer(checkpoint_settings) as after:
-        desk.graph = desk.build(MockProvider(), after)
+        desk.graph = desk.build(ReplyWriter(), after)
         assert await desk.run() is CaseStatus.RESOLVED
 
     assert desk.outbox.sent == [action.content]

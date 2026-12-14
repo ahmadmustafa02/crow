@@ -35,10 +35,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import audit
 from app.agents import control
-from app.agents.drafting import length_problem, write_reply
+from app.agents.drafting import ReplyWriter, length_problem, missing_facts
 from app.agents.grounding import TimelineEvent, describe, verify_grounding
-from app.agents.investigator import Investigate, by_rules
-from app.agents.llm import Model, ModelFailedError
+from app.agents.investigator import RULE_BASELINE, Investigate, by_rules
+from app.agents.llm import ModelFailedError
 from app.agents.phrases import allowed_phrases
 from app.agents.policy import looks_like_instructions, tier_triggers
 from app.agents.waiting import is_processing
@@ -69,6 +69,8 @@ class RunState(TypedDict, total=False):
     payment_fingerprint: str
     """What was known about the payment when it was diagnosed."""
     draft: dict[str, Any]
+    written_by: str
+    """The model that worded the draft, or the template."""
     action_id: str
     attempts: int
     problems: list[str]
@@ -96,12 +98,12 @@ class CaseFile:
 
 def build_graph(
     sessionmaker: async_sessionmaker[AsyncSession],
-    model: Model,
+    writer: ReplyWriter,
     delivery: ReplyDelivery,
     checkpointer: BaseCheckpointSaver[Any],
     investigate: Investigate = by_rules,
 ) -> CaseGraph:
-    run = _Run(sessionmaker, model, delivery, investigate)
+    run = _Run(sessionmaker, writer, delivery, investigate)
     graph = StateGraph(RunState)
     steps: dict[str, _Step] = {
         "investigate": run.investigate,
@@ -166,12 +168,12 @@ class _Run:
     def __init__(
         self,
         sessionmaker: async_sessionmaker[AsyncSession],
-        model: Model,
+        writer: ReplyWriter,
         delivery: ReplyDelivery,
         investigate: Investigate,
     ) -> None:
         self._sessionmaker = sessionmaker
-        self._model = model
+        self._writer = writer
         self._delivery = delivery
         self._investigate = investigate
 
@@ -214,20 +216,23 @@ class _Run:
     async def draft(self, state: RunState) -> RunState:
         async with self._sessionmaker() as session:
             file = await _load(session, state)
+        diagnosis = Diagnosis.model_validate(state["diagnosis"])
         # Outside the transaction: a model call can take minutes.
         try:
-            draft = await write_reply(
-                self._model,
-                label=Diagnosis.model_validate(state["diagnosis"]).labels[0],
+            reply = await self._writer.write(
+                label=diagnosis.labels[0],
                 channel=file.complaints[0].channel,
                 reference=format_case_reference(file.case.number),
                 events=file.events,
                 problems=state["problems"],
+                # The rules made the finding because the model is down: do not wait for it again.
+                use_model=diagnosis.source != RULE_BASELINE,
             )
         except ModelFailedError as error:
             return {"failure": str(error)}
         return {
-            "draft": draft.model_dump(mode="json"),
+            "draft": reply.draft.model_dump(mode="json"),
+            "written_by": reply.written_by,
             "attempts": state["attempts"] + 1,
             # Chosen here and saved with the state, so repeating ``propose`` is harmless.
             "action_id": str(uuid4()),
@@ -238,10 +243,15 @@ class _Run:
         async with self._sessionmaker.begin() as session:
             file = await _load(session, state)
             timeline: dict[str, TimelineEvent] = {str(event.id): event for event in file.events}
-            grounding = verify_grounding(
-                draft, timeline, allowed_phrases(format_case_reference(file.case.number))
-            )
+            reference = format_case_reference(file.case.number)
+            grounding = verify_grounding(draft, timeline, allowed_phrases(reference))
             problems = list(describe(grounding))
+            problems += missing_facts(
+                draft,
+                label=Diagnosis.model_validate(state["diagnosis"]).labels[0],
+                reference=reference,
+                events=file.events,
+            )
             if not grounding.claims:
                 problems.append("It states nothing that the timeline proves")
             if too_long := length_problem(file.complaints[0].channel, draft.text):
@@ -307,6 +317,7 @@ class _Run:
                     "action_id": action.id,
                     "content_hash": action.content_hash,
                     "tier": action.tier,
+                    "written_by": state.get("written_by"),
                     "tier_triggers": triggers,
                 },
             )

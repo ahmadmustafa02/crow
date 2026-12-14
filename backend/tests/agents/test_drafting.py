@@ -1,11 +1,13 @@
+import json
+from collections.abc import Sequence
 from uuid import uuid4
 
 import pytest
+from pydantic import BaseModel
 
-from app.agents.drafting import length_problem, write_reply
+from app.agents.drafting import ReplyWriter, length_problem, missing_facts
 from app.agents.grounding import verify_grounding
-from app.agents.llm import Model, ModelFailedError
-from app.agents.mock_provider import MockProvider
+from app.agents.llm import Message, Model, ModelFailedError
 from app.agents.phrases import allowed_phrases
 from app.domain.enums import ComplaintChannel, DiagnosisLabel, EventType
 from app.models import Event
@@ -22,15 +24,17 @@ def _events(*types: EventType) -> list[Event]:
     return events
 
 
-async def _write(label: DiagnosisLabel, events: list[Event]) -> Draft:
-    return await write_reply(
-        Model(MockProvider()),
+async def _write(
+    label: DiagnosisLabel, events: list[Event], writer: ReplyWriter | None = None
+) -> Draft:
+    reply = await (writer or ReplyWriter()).write(
         label=label,
         channel=WHATSAPP,
         reference="CRW-000001",
         events=events,
         problems=[],
     )
+    return reply.draft
 
 
 @pytest.mark.parametrize(
@@ -79,3 +83,37 @@ def test_length_limits() -> None:
     assert length_problem(WHATSAPP, "x" * 321)
     assert length_problem(ComplaintChannel.PHONE, "word " * 250) is None
     assert length_problem(ComplaintChannel.EMAIL, "word " * 251)
+
+
+async def test_invented_event_id_is_kept_so_that_the_check_blocks_it() -> None:
+    class Inventor:
+        async def complete(self, messages: Sequence[Message], schema: type[BaseModel]) -> str:
+            claim = {"text": "PKR 45,000 left.", "event_ids": ["E9"], "event_type": "debited"}
+            return json.dumps({"sentences": [claim]})
+
+    writer = ReplyWriter(Model(Inventor()), "test-model")
+
+    draft = await _write(DiagnosisLabel.STUCK, _events(EventType.DEBITED), writer)
+
+    assert draft.sentences[0].event_ids == ("E9",)
+
+
+async def test_draft_must_tell_everything_the_template_tells() -> None:
+    events = _events(EventType.DEBITED, EventType.FORWARDED, EventType.TIMED_OUT)
+    draft = await _write(DiagnosisLabel.STUCK, events)
+    shorter = Draft(sentences=draft.sentences[:3])
+    vague = Draft(
+        sentences=tuple(
+            sentence.model_copy(update={"text": sentence.text.replace("HBL", "the bank")})
+            for sentence in draft.sentences
+        )
+    )
+
+    def missing(candidate: Draft) -> list[str]:
+        return missing_facts(
+            candidate, label=DiagnosisLabel.STUCK, reference="CRW-000001", events=events
+        )
+
+    assert missing(draft) == []
+    assert missing(vague) == ["This detail is missing: HBL"]
+    assert missing(shorter) == ["This fact is missing: HBL had not confirmed it by 2:02 pm."]
