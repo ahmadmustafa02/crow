@@ -33,7 +33,7 @@ export function Watcher({ isEyeClosed }: { isEyeClosed: boolean }) {
 
   return (
     <aside className={isEyeClosed ? "watcher eye-closed" : "watcher"} aria-hidden="true">
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMaxYMax slice">
+      <svg viewBox="125 0 1000 1000" preserveAspectRatio="xMaxYMax slice">
         <g className="watcher-head">
           <path d="M-400 1100C-380 620 -120 270 250 262C560 256 760 440 760 700C760 860 700 980 600 1100Z" />
           <path d="M690 470C850 500 985 590 1064 712C950 756 830 770 722 772Z" />
