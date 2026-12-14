@@ -20,7 +20,7 @@ import {
 } from "../api/queries";
 import type { DemoPayment, DiagnosisLabel } from "../api/types";
 import { Approval } from "../case/Approval";
-import { Card, Problem } from "../components/ui";
+import { Card, PageHeader, Problem } from "../components/ui";
 import { BANKS, SUGGESTIONS, type Step, keep, kept, readFinding, stepsOf } from "../lib/demo";
 import { clock, money, words } from "../lib/format";
 
@@ -56,20 +56,19 @@ export function Demo() {
   }
   return (
     <main>
-      <header className="demo-header">
-        <div>
-          <h1>Break a payment and watch Crow work it out</h1>
-          <p className="muted">
-            The payment and the phone are simulated. The finding, the reply, the checks and the
-            approval are Crow itself.
-          </p>
-        </div>
-        {round.payment && (
-          <button className="button" onClick={() => update({})}>
-            <RotateCcw size={15} /> Start again
-          </button>
-        )}
-      </header>
+      <PageHeader
+        title="Live demo"
+        aside={
+          round.payment && (
+            <button className="button" onClick={() => update({})}>
+              <RotateCcw size={15} /> Start again
+            </button>
+          )
+        }
+      >
+        Break a payment and watch Crow work it out. The payment and the phone are simulated; the
+        finding, the reply, the checks and the approval are Crow itself.
+      </PageHeader>
       <div className="demo">
         {round.payment && round.problem ? (
           <MadePayment payment={round.payment} problem={round.problem} />
@@ -310,9 +309,7 @@ function Progress({ caseId, problem }: { caseId: string; problem: DiagnosisLabel
         </div>
         {draft && !isDecided && summary.data && (
           <div className="stack">
-            <div className="phone">
-              <div className="message">{draft.content}</div>
-            </div>
+            <div className="message">{draft.content}</div>
             <Approval key={draft.id} draft={draft} summary={summary.data} />
           </div>
         )}

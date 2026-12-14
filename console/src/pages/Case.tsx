@@ -1,6 +1,6 @@
-import { NavLink, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 
-import { useCase, useDrafts, useSummary, useTimeline } from "../api/queries";
+import { useCase, useCaseAudit, useDrafts, useSummary, useTimeline } from "../api/queries";
 import { AuditTrail } from "../case/AuditTrail";
 import { CaseHeader } from "../case/CaseHeader";
 import { EvidencePack } from "../case/EvidencePack";
@@ -14,7 +14,7 @@ const TABS = {
   investigation: "Investigation",
   reply: "Reply and approval",
   audit: "Audit trail",
-  evidence: "Evidence pack",
+  evidence: "Evidence",
 };
 
 export function Case() {
@@ -23,6 +23,7 @@ export function Case() {
   const detail = useCase(caseId);
   const timeline = useTimeline(caseId, detail.data?.payment_id);
   const drafts = useDrafts(caseId);
+  const audit = useCaseAudit(caseId);
 
   if (!(tab in TABS)) return <Navigate to={`/cases/${caseId}`} replace />;
   const error = summary.error ?? detail.error ?? timeline.error ?? drafts.error;
@@ -31,16 +32,17 @@ export function Case() {
   }
   return (
     <main>
-      <CaseHeader summary={summary.data} timeline={timeline.data} />
+      <CaseHeader summary={summary.data} />
       <nav className="tabs" aria-label="Case">
         {Object.entries(TABS).map(([path, name]) => (
-          <NavLink
+          <Link
             key={path}
             to={`/cases/${caseId}/${path}`}
-            className={path === tab ? "active" : ""}
+            className="tab"
+            aria-current={path === tab ? "page" : undefined}
           >
-            {name}
-          </NavLink>
+            {name} {path === "audit" && audit.data && <small>{audit.data.length}</small>}
+          </Link>
         ))}
       </nav>
       <Problem error={error} />

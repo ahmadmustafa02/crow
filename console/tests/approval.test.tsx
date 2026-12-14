@@ -25,6 +25,14 @@ const DRAFT: DraftedReply = {
 };
 const SUMMARY = { id: "c1", status: "awaiting_approval" } as CaseSummary;
 
+// The test browser has no windows over the page.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  this.open = false;
+};
+
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset();
@@ -53,6 +61,8 @@ test("approving sends the hash of the text that was shown", async () => {
   show("officer");
 
   await userEvent.click(screen.getByRole("button", { name: "Approve and send" }));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "Yes, send" }));
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   expect(sent()).toEqual({ path: "/api/drafts/d1/approve", body: { content_hash: HASH } });
@@ -65,6 +75,7 @@ test("a refused approval shows the reason", async () => {
   show("officer");
 
   await userEvent.click(screen.getByRole("button", { name: "Approve and send" }));
+  await userEvent.click(screen.getByRole("button", { name: "Yes, send" }));
 
   expect((await screen.findByRole("alert")).textContent).toContain("The reply has changed");
 });

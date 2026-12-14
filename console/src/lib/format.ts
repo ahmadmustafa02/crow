@@ -24,6 +24,23 @@ export function dayNumber(moment: Date): number {
   return Date.parse(DAY_KEY.format(moment)) / 86_400_000;
 }
 
+const THOUSANDTHS = formatter({ fractionalSecondDigits: 3 });
+
+/** The part of a second that clock() leaves out, e.g. .118. */
+export const thousandths = (iso: string) =>
+  `.${THOUSANDTHS.format(new Date(iso)).padStart(3, "0")}`;
+
+const LONG_DATE = formatter({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/** e.g. Thursday, 29 October 2026. */
+export const longDate = (moment: Date) => LONG_DATE.format(moment);
+
+/** The first letters of the first and the last name. */
+export function initials(name: string): string {
+  const parts = name.split(" ");
+  return `${parts[0]?.charAt(0) ?? ""}${parts.length > 1 ? (parts.at(-1)?.charAt(0) ?? "") : ""}`;
+}
+
 export function money(amount: string): string {
   const [rupees = "0", paisa = "00"] = amount.split(".");
   const grouped = rupees.replace(/\B(?=(\d{3})+$)/g, ",");
@@ -37,6 +54,10 @@ export function duration(seconds: number): string {
   if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
+
+/** Working time to a case's deadline, e.g. 1d 9h left or 1d 14h over. */
+export const timeLeft = ({ remaining_seconds, sla_band }: CaseSummary) =>
+  `${duration(remaining_seconds)} ${sla_band === "breached" ? "over" : "left"}`;
 
 /** Time that passed, e.g. 42s. */
 export const elapsed = (seconds: number) =>
@@ -72,7 +93,7 @@ export const BAND_NAMES: Record<SlaBand, string> = {
   breached: "Breached",
   critical: "Critical",
   at_risk: "At risk",
-  normal: "On track",
+  normal: "Normal",
 };
 
 export const ROLE_NAMES: Record<User["role"], string> = {

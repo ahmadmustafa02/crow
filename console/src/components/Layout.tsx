@@ -1,107 +1,102 @@
 import {
+  Bell,
   ChartColumn,
   CircleCheck,
-  CirclePlay,
-  ClipboardCheck,
-  Hand,
-  LayoutGrid,
+  FlaskConical,
+  Gauge,
+  GitCompareArrows,
+  House,
+  Inbox,
   LogOut,
   type LucideIcon,
+  OctagonPause,
+  Search,
+  SlidersHorizontal,
 } from "lucide-react";
-import { Link, Outlet, useLocation, useMatch } from "react-router-dom";
+import { type FormEvent, useState } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import { useCases, useDemoStatus } from "../api/queries";
-import { canDecide, canReadAnalytics, canReadCases, useSession } from "../auth/session";
-import { inView, viewOf } from "../lib/board";
-import { ROLE_NAMES } from "../lib/format";
+import { useAgents, useCases, useDemoStatus } from "../api/queries";
+import type { CaseSummary, User } from "../api/types";
+import { canPauseAgents, canReadAnalytics, canReadCases, useSession } from "../auth/session";
+import { inView } from "../lib/board";
+import { ROLE_NAMES, dayAndTime, initials } from "../lib/format";
 import { CrowMark } from "./CrowMark";
+import { Band } from "./ui";
+
+interface Page {
+  to: string;
+  name: string;
+  icon: LucideIcon;
+  /** The icon in the strip on the left, where it differs. */
+  mark?: LucideIcon;
+  count?: number | undefined;
+}
 
 export function Layout() {
   const { user, isActive, signOut } = useSession();
-  const { pathname, search } = useLocation();
-  const isOnQueue = useMatch("/") !== null;
+  const { pathname } = useLocation();
   const open = useCases("open").data;
   const demo = useDemoStatus();
-  const view = isOnQueue ? viewOf(new URLSearchParams(search)) : null;
-  const count = (name: "waiting" | "person") =>
-    open?.filter((item) => inView(item, name, user)).length;
+  const waiting = open?.filter((item) => inView(item, "waiting", user)).length;
+  const groups = pagesFor(user, open, demo.data?.is_enabled ?? false);
+  const current = (to: string) =>
+    pathname === to || (to === "/" && pathname.startsWith("/cases/")) ? "page" : undefined;
 
   return (
     <div className="layout">
-      <nav className="sidebar" aria-label="Main">
-        <Link to="/" className="sidebar-brand" aria-label="Crow, home">
-          <CrowMark size={32} />
-          <span>Crow</span>
+      <nav className="rail" aria-label="Shortcuts">
+        <Link to="/" className="rail-brand" aria-label="Crow, home">
+          <CrowMark size={26} />
         </Link>
-        {canReadCases(user) ? (
-          <div className="sidebar-group">
-            <NavItem
-              to="/"
-              icon={LayoutGrid}
-              name="All open cases"
-              count={open?.length}
-              isCurrent={view === "all" || pathname.startsWith("/cases/")}
-            />
-            <NavItem
-              to="/?show=waiting"
-              icon={ClipboardCheck}
-              name={canDecide(user) ? "Waiting for you" : "Waiting for approval"}
-              count={count("waiting")}
-              isCurrent={view === "waiting"}
-            />
-            <NavItem
-              to="/?show=person"
-              icon={Hand}
-              name="Needs a person"
-              count={count("person")}
-              isCurrent={view === "person"}
-            />
-            <NavItem
-              to="/?show=finished"
-              icon={CircleCheck}
-              name="Finished"
-              isCurrent={view === "finished"}
-            />
+        {groups.map((pages, index) => (
+          <div className="rail-group" key={index}>
+            {pages.map(({ to, name, icon, mark: Icon = icon }) => (
+              <Link
+                key={to}
+                to={to}
+                className="round"
+                title={name}
+                aria-label={name}
+                aria-current={current(to)}
+              >
+                <Icon size={18} />
+                {to === "/" && waiting ? <span className="badge">{waiting}</span> : null}
+              </Link>
+            ))}
           </div>
-        ) : (
-          <div className="sidebar-group">
-            <NavItem to="/" icon={LayoutGrid} name="System" isCurrent={isOnQueue} />
-          </div>
-        )}
-        {(canReadAnalytics(user) || demo.data?.is_enabled) && (
-          <div className="sidebar-group">
-            {canReadAnalytics(user) && (
-              <NavItem
-                to="/analytics"
-                icon={ChartColumn}
-                name="Analytics"
-                isCurrent={pathname === "/analytics"}
-              />
-            )}
-            {demo.data?.is_enabled && (
-              <NavItem
-                to="/demo"
-                icon={CirclePlay}
-                name="Live demo"
-                isCurrent={pathname === "/demo"}
-              />
-            )}
-          </div>
-        )}
-        <div className="sidebar-user">
-          <div className="user" title={`${user.name}, ${ROLE_NAMES[user.role]}`}>
+        ))}
+        <button
+          className="round rail-end"
+          title="Sign out"
+          aria-label="Sign out"
+          onClick={() => void signOut()}
+        >
+          <LogOut size={18} />
+        </button>
+      </nav>
+      <div className="page">
+        <header className="top-bar">
+          <nav aria-label="Main">
+            {groups.flat().map(({ to, name, icon: Icon, count }) => (
+              <Link key={to} to={to} className="tab" aria-current={current(to)}>
+                <Icon size={16} /> {name} {count !== undefined && <small>{count}</small>}
+              </Link>
+            ))}
+          </nav>
+          {canReadCases(user) && <Find />}
+          <span className="spacer" />
+          <AgentsChip />
+          <div className="user">
             <span className="avatar">{initials(user.name)}</span>
-            <span className="sidebar-name">
+            <span>
               <b>{user.name}</b>
               <small>{ROLE_NAMES[user.role]}</small>
             </span>
           </div>
-          <button className="nav-item" title="Sign out" onClick={() => void signOut()}>
-            <LogOut size={19} /> <span className="sidebar-name">Sign out</span>
-          </button>
-        </div>
-      </nav>
-      <div className="page">
+          {open && <Reminders cases={open} />}
+        </header>
+        <PausedBanner />
         {!isActive && <p className="notice">Updates are paused while you are away.</p>}
         <Outlet />
       </div>
@@ -109,29 +104,99 @@ export function Layout() {
   );
 }
 
-function NavItem({
-  to,
-  icon: Icon,
-  name,
-  count,
-  isCurrent,
-}: {
-  to: string;
-  icon: LucideIcon;
-  name: string;
-  count?: number | undefined;
-  isCurrent: boolean;
-}) {
+function pagesFor(user: User, open: CaseSummary[] | undefined, hasDemo: boolean): Page[][] {
+  if (!canReadCases(user)) return [[{ to: "/", name: "Agent control", icon: SlidersHorizontal }]];
+  const cases: Page[] = [
+    { to: "/", name: "Queue", icon: Inbox, mark: House },
+    {
+      to: "/review",
+      name: "Manual review",
+      icon: GitCompareArrows,
+      count: open?.filter((item) => inView(item, "person", user)).length,
+    },
+    { to: "/finished", name: "Finished", icon: CircleCheck },
+  ];
+  if (hasDemo) cases.push({ to: "/demo", name: "Live demo", icon: FlaskConical });
+  const oversight: Page[] = [];
+  if (canReadAnalytics(user)) {
+    oversight.push(
+      { to: "/overview", name: "Overview", icon: Gauge },
+      { to: "/analytics", name: "Analytics", icon: ChartColumn },
+    );
+  }
+  if (canPauseAgents(user)) {
+    oversight.push({ to: "/agents", name: "Agent control", icon: SlidersHorizontal });
+  }
+  return oversight.length > 0 ? [cases, oversight] : [cases];
+}
+
+function Find() {
+  const navigate = useNavigate();
+  const [typed, setTyped] = useState("");
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!typed.trim()) return;
+    void navigate(`/?find=${encodeURIComponent(typed.trim())}#cases`);
+    setTyped("");
+  }
   return (
-    <Link to={to} className="nav-item" title={name} aria-current={isCurrent ? "page" : undefined}>
-      <Icon size={19} />
-      <span className="sidebar-name">{name}</span>{" "}
-      {count !== undefined && <span className="nav-count">{count}</span>}
-    </Link>
+    <form className="find" role="search" onSubmit={submit}>
+      <label>
+        <Search size={16} />
+        <input
+          aria-label="Find a case"
+          placeholder="Case, customer or amount"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </label>
+    </form>
   );
 }
 
-function initials(name: string): string {
-  const parts = name.split(" ");
-  return `${parts[0]?.charAt(0) ?? ""}${parts.length > 1 ? (parts.at(-1)?.charAt(0) ?? "") : ""}`;
+function AgentsChip() {
+  const { data } = useAgents();
+  if (!data) return null;
+  return (
+    <span className={data.is_paused ? "chip agents paused" : "chip agents"}>
+      {data.is_paused ? "Agents paused" : "Agents running"}
+    </span>
+  );
+}
+
+function PausedBanner() {
+  const { data } = useAgents();
+  if (!data?.is_paused) return null;
+  return (
+    <p className="paused-banner" role="status">
+      <OctagonPause size={17} /> The AI agents are paused, so no case moves on by itself.
+      {data.reason && ` Reason: ${data.reason}`}
+    </p>
+  );
+}
+
+/** The next deadlines, with a dot on the bell when one of them is close. */
+function Reminders({ cases }: { cases: CaseSummary[] }) {
+  const isUrgent = cases.some((item) => item.sla_band !== "normal");
+  return (
+    <details className="reminders">
+      <summary className="round" aria-label="Next deadlines">
+        <Bell size={17} />
+        {isUrgent && <i />}
+      </summary>
+      <div className="card">
+        <h2>Next deadlines</h2>
+        {cases.length === 0 && <p className="muted">No case is open.</p>}
+        {cases.slice(0, 4).map((item) => (
+          <Link key={item.id} to={`/cases/${item.id}`} className="row">
+            <div>
+              <b>{item.reference}</b>
+              <small>Due {dayAndTime(item.deadline_at)}</small>
+            </div>
+            <Band item={item} />
+          </Link>
+        ))}
+      </div>
+    </details>
+  );
 }

@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { canDecide, canReadCases, useSession } from "../auth/session";
 import { get, post } from "./client";
 import type {
+  AgentStatus,
   Analytics,
   AuditRecord,
   AuditVerification,
@@ -84,6 +85,19 @@ export const useVerification = () =>
     queryFn: () => get<AuditVerification>("/audit/verify"),
     refetchOnWindowFocus: false,
   });
+
+/** Whether the agents are running, which every role may see. */
+export const useAgents = () => useLive<AgentStatus>(["agents"], "/agents/status");
+
+/** Stop or restart the agents (BR-29). The reason goes into the audit log. */
+export function useSwitchAgents() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, reason }: { action: "pause" | "resume"; reason: string }) =>
+      post<AgentStatus>(`/agents/${action}`, { reason }),
+    onSettled: () => queries.invalidateQueries({ queryKey: ["agents"] }),
+  });
+}
 
 /** Whether this installation offers the live demo, to those who may use it. */
 export function useDemoStatus() {

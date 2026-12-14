@@ -3,10 +3,16 @@ import type { ReactNode } from "react";
 
 import { useAnalytics } from "../api/queries";
 import type { Analytics as Figures } from "../api/types";
-import { Card, Problem } from "../components/ui";
+import { Segments } from "../components/Segments";
+import { Card, PageHeader, Problem } from "../components/ui";
 import { elapsed, words } from "../lib/format";
 
-const PERIODS = [7, 30, 90, 365];
+const PERIODS = [
+  { value: 7, name: "7 days" },
+  { value: 30, name: "30 days" },
+  { value: 90, name: "90 days" },
+  { value: 365, name: "Year" },
+];
 
 type Stage = Figures["stages"][number];
 const STAGE_NAMES: Record<Stage["stage"], string> = {
@@ -22,23 +28,12 @@ export function Analytics() {
   const { data, error, isPlaceholderData } = useAnalytics(days);
   return (
     <main>
-      <header className="board-header">
-        <div>
-          <h1>Analytics</h1>
-          {data && <p className="muted">{summarise(data.cases)}</p>}
-        </div>
-        <select
-          aria-label="Period"
-          value={days}
-          onChange={(event) => setDays(Number(event.target.value))}
-        >
-          {PERIODS.map((period) => (
-            <option key={period} value={period}>
-              Last {period} days
-            </option>
-          ))}
-        </select>
-      </header>
+      <PageHeader
+        title="Analytics"
+        aside={<Segments label="Period" value={days} onChange={setDays} options={PERIODS} />}
+      >
+        {data ? summarise(data.cases) : "Where failures come from and how fast they are resolved."}
+      </PageHeader>
       <Problem error={error} />
       {data && (
         <div className={isPlaceholderData ? "stack updating" : "stack"}>
@@ -56,12 +51,12 @@ export function Analytics() {
 function Failures({ figures: { cases, failures } }: { figures: Figures }) {
   const most = largest(failures.map((item) => item.cases));
   return (
-    <Card title="What went wrong">
+    <Card title="Failure types" note={`${cases.diagnosed} diagnosed cases`}>
       <Chart columns={["Finding", null, "Cases", "Share"]}>
         {failures.map((item) => (
           <tr key={item.label}>
             <th scope="row">{words(item.label)}</th>
-            <Bar share={item.cases / most} />
+            <Bar share={item.cases / most} colour={item.label} />
             <td>{item.cases}</td>
             <td>{percent(item.cases, cases.diagnosed)}</td>
           </tr>
@@ -77,12 +72,12 @@ function Failures({ figures: { cases, failures } }: { figures: Figures }) {
 function Rails({ rails }: { rails: Figures["rails"] }) {
   const most = largest(rails.map((item) => item.cases));
   return (
-    <Card title="Complaints by rail">
+    <Card title="Rail performance" note="Complaints, and payments stuck now">
       <Chart columns={["Rail", null, "Complaints", "Stuck now"]}>
         {rails.map((item) => (
           <tr key={item.rail}>
             <th scope="row">{words(item.rail)}</th>
-            <Bar share={item.cases / most} />
+            <Bar share={item.cases / most} colour={item.rail} />
             <td>{item.cases}</td>
             <td>
               {item.stuck_payments} of {item.payments}
@@ -100,7 +95,7 @@ function Rails({ rails }: { rails: Figures["rails"] }) {
 function Times({ stages }: { stages: Stage[] }) {
   const longest = largest(stages.map((item) => item.p90_seconds ?? 0));
   return (
-    <Card title="Time from the complaint">
+    <Card title="Time per case" note="From the complaint to each stage">
       <Chart
         columns={[
           "Until",
@@ -119,6 +114,7 @@ function Times({ stages }: { stages: Stage[] }) {
           <tr key={item.stage}>
             <th scope="row">{STAGE_NAMES[item.stage]}</th>
             <Bar
+              colour="median"
               share={(item.median_seconds ?? 0) / longest}
               longer={(item.p90_seconds ?? 0) / longest}
             />
@@ -157,10 +153,10 @@ function Chart({ columns, children }: { columns: ReactNode[]; children: ReactNod
   );
 }
 
-function Bar({ share, longer = 0 }: { share: number; longer?: number }) {
+function Bar({ share, longer = 0, colour }: { share: number; longer?: number; colour: string }) {
   return (
     <td aria-hidden="true" className="chart-cell">
-      <div className="chart-bar">
+      <div className={`chart-bar ${colour}`}>
         {longer > 0 && <span className="longer" style={{ width: `${longer * 100}%` }} />}
         {share > 0 && <span style={{ width: `${share * 100}%` }} />}
       </div>

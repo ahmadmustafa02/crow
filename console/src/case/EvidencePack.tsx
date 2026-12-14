@@ -1,11 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
+import { Check, Download, EyeOff, FileDown, FileText, Plus } from "lucide-react";
 
 import { getFile } from "../api/client";
 import { useCreatePack, usePacks } from "../api/queries";
 import type { CaseSummary, EvidencePack as Pack } from "../api/types";
 import { Card, Pill, Problem } from "../components/ui";
 import { dayAndTime } from "../lib/format";
+
+const CONTENTS = [
+  ["Complaint", "The words of the customer, when they came and by which channel"],
+  ["Payment timeline", "Every record with its source and time"],
+  ["Diagnosis and evidence", "The finding and the records it cites"],
+  ["Drafts and approved text", "Every version of the reply"],
+  ["Approvals", "Who decided, when and why"],
+  ["Audit excerpt", "The entries of this case, as they are now"],
+] as const;
+
+const MASKED = ["Account numbers", "IBANs", "Phone numbers", "CNICs"];
 
 export function EvidencePack({ summary }: { summary: CaseSummary }) {
   const packs = usePacks(summary.id);
@@ -19,46 +30,72 @@ export function EvidencePack({ summary }: { summary: CaseSummary }) {
 
   return (
     <div className="columns main-and-side">
-      <Card title="Packs made for this case">
-        <Problem error={packs.error ?? download.error} />
-        {packs.data?.length === 0 && <p className="muted">None yet.</p>}
-        {packs.data?.map((pack) => (
-          <div className="row" key={pack.id}>
-            <span className="tile blue">
-              <FileText size={17} />
-            </span>
-            <div>
-              <b>{dayAndTime(pack.created_at)}</b>
-              <small>Made by {pack.created_by_name}</small>
-              <span className="hash">SHA-256 {pack.sha256}</span>
-            </div>
-            <Pill tone="yellow">{pack.is_signed ? "Signed" : "Not signed"}</Pill>
-            <button
-              className="button"
-              disabled={download.isPending}
-              onClick={() => download.mutate(pack)}
-            >
-              <Download size={15} /> Download
-            </button>
-          </div>
-        ))}
+      <Card title="Pack contents">
+        <ul className="contents">
+          {CONTENTS.map(([name, text]) => (
+            <li key={name}>
+              <span>
+                <Check size={13} />
+              </span>
+              <div>
+                <b>{name}</b>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </Card>
-      <Card title="New pack">
-        <p>
-          One PDF with the complaint, the payment timeline, the finding, every reply and decision,
-          and the audit log as they are now.
-        </p>
-        <p>Account numbers, IBANs, phone numbers and CNICs are masked.</p>
-        <p className="notice warning">This build does not sign packs digitally yet.</p>
-        <Problem error={create.error} />
-        <button
-          className="button primary large"
-          disabled={create.isPending}
-          onClick={() => create.mutate()}
+      <div className="stack">
+        <Card
+          title="Redaction"
+          aside={
+            <Pill tone="green">
+              <EyeOff size={13} /> Always on
+            </Pill>
+          }
         >
-          {create.isPending ? "Creating…" : "Create evidence pack"}
-        </button>
-      </Card>
+          <dl className="masked">
+            {MASKED.map((name) => (
+              <div key={name}>
+                <dt>{name}</dt>
+                <dd>Masked</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+        <Card title="Evidence PDF" note="Not digitally signed yet">
+          <Problem error={packs.error ?? create.error ?? download.error} />
+          {packs.data?.length === 0 && <p className="muted">No pack has been made yet.</p>}
+          {packs.data?.map((pack) => (
+            <div className="pack" key={pack.id}>
+              <FileText size={18} />
+              <div>
+                <p>
+                  <strong>{dayAndTime(pack.created_at)}</strong> by {pack.created_by_name}
+                </p>
+                <code title={pack.sha256}>SHA-256 {pack.sha256.slice(0, 20)}…</code>
+              </div>
+              <button
+                className="round"
+                aria-label={`Download the pack of ${dayAndTime(pack.created_at)}`}
+                title="Download"
+                disabled={download.isPending}
+                onClick={() => download.mutate(pack)}
+              >
+                <Download size={16} />
+              </button>
+            </div>
+          ))}
+          <button
+            className="button primary large"
+            disabled={create.isPending}
+            onClick={() => create.mutate()}
+          >
+            {packs.data?.length ? <Plus size={16} /> : <FileDown size={16} />}
+            {create.isPending ? "Creating…" : "Create evidence pack"}
+          </button>
+        </Card>
+      </div>
     </div>
   );
 }
