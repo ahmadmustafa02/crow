@@ -11,25 +11,24 @@ export const SUGGESTIONS = [
   "Something is wrong with my transfer. Please check it.",
 ];
 
-export interface Round {
-  payment?: DemoPayment;
-  problem?: DiagnosisLabel;
-  caseId?: string;
-  text?: string;
-}
+export const PROBLEMS: Record<DiagnosisLabel, string> = {
+  stuck: "The bank never answers",
+  reversed: "It fails and the money comes back",
+  credited_late: "It arrives, but hours late",
+  duplicate: "The customer is charged twice",
+  no_fault: "Nothing, it arrives normally",
+};
 
-const KEY = "crow-demo";
+const KEY = "crow-demo-phone";
 
 // Kept for the tab, because a large payment needs a second person to sign in and approve it.
-export const keep = (round: Round) => sessionStorage.setItem(KEY, JSON.stringify(round));
+export const keepCode = (code: string) => sessionStorage.setItem(KEY, code);
+export const keptCode = () => sessionStorage.getItem(KEY);
+export const forgetCode = () => sessionStorage.removeItem(KEY);
 
-export function kept(): Round {
-  try {
-    return JSON.parse(sessionStorage.getItem(KEY) ?? "{}") as Round;
-  } catch {
-    return {};
-  }
-}
+/** A phone cannot reach a Crow that only runs on this computer. */
+export const isOnlyHere = (hostname: string) =>
+  ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 
 export interface Finding {
   labels: DiagnosisLabel[];
@@ -93,7 +92,7 @@ export function stepsOf(
       detail:
         finding &&
         `${byWhom(finding.source, "Fixed rules, because the AI was not available")}, ` +
-          `${Math.round(finding.confidence * 100)}% sure, with ${finding.records} records as proof.`,
+          `${Math.round(finding.confidence * 100)}% sure, with ${finding.records} record${finding.records === 1 ? "" : "s"} as proof.`,
     },
   ];
   if (handedOver) {

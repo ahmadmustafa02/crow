@@ -532,7 +532,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/demo/payments": {
+  "/demo/phones": {
     parameters: {
       query?: never;
       header?: never;
@@ -542,17 +542,37 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Make Payment
-     * @description Make up a payment with the chosen problem and deliver its records to Crow.
+     * Add Phone
+     * @description Make a code that a phone can open to be the customer.
      */
-    post: operations["make_payment_demo_payments_post"];
+    post: operations["add_phone_demo_phones_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/demo/complaints": {
+  "/demo/phones/{code}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Phone
+     * @description Return what has happened on a phone, for the officer's screen.
+     */
+    get: operations["get_phone_demo_phones__code__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/demo/phones/{code}/rounds": {
     parameters: {
       query?: never;
       header?: never;
@@ -562,10 +582,70 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Send Complaint
-     * @description Complain about a payment in the customer's own words, with its receipt attached.
+     * Start Round
+     * @description Start again with a new payment on the same phone.
      */
-    post: operations["send_complaint_demo_complaints_post"];
+    post: operations["start_round_demo_phones__code__rounds_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/demo/phones/{code}/chat": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Chat
+     * @description Return what the customer sees. Asking for it is also how a phone connects.
+     */
+    get: operations["get_chat_demo_phones__code__chat_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/demo/phones/{code}/payments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pay From Phone
+     * @description Make this round's payment.
+     */
+    post: operations["pay_from_phone_demo_phones__code__payments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/demo/phones/{code}/complaints": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Complain From Phone
+     * @description Complain about this round's payment.
+     */
+    post: operations["complain_from_phone_demo_phones__code__complaints_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1029,13 +1109,22 @@ export interface components {
     };
     /** @enum {string} */
     DemoBank: "HBL" | "UBL" | "MCB" | "MEEZAN" | "ALFALAH";
-    /** DemoComplaintIn */
-    DemoComplaintIn: {
+    /**
+     * DemoChat
+     * @description What the customer sees. It names neither the case nor the finding.
+     */
+    DemoChat: {
+      payment: components["schemas"]["DemoPayment"] | null;
+      /** Text */
+      text: string | null;
       /**
-       * Payment Id
-       * Format: uuid
+       * Reply
+       * @description The approved reply, once it has been sent.
        */
-      payment_id: string;
+      reply: string | null;
+    };
+    /** DemoMessageIn */
+    DemoMessageIn: {
       /** Text */
       text: string;
     };
@@ -1071,6 +1160,25 @@ export interface components {
       bank: components["schemas"]["DemoBank"];
       /** @description What goes wrong. It shapes the records and is not stored or told to Crow. */
       problem: components["schemas"]["DiagnosisLabel"];
+    };
+    /**
+     * DemoPhone
+     * @description A phone that plays the customer, as the officer's screen sees it.
+     */
+    DemoPhone: {
+      /** Code */
+      code: string;
+      /**
+       * Is Open
+       * @description Whether a phone has opened the code.
+       */
+      is_open: boolean;
+      payment: components["schemas"]["DemoPayment"] | null;
+      problem: components["schemas"]["DiagnosisLabel"] | null;
+      /** Text */
+      text: string | null;
+      /** Case Id */
+      case_id: string | null;
     };
     /** DemoStatus */
     DemoStatus: {
@@ -2574,11 +2682,126 @@ export interface operations {
       };
     };
   };
-  make_payment_demo_payments_post: {
+  add_phone_demo_phones_post: {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoPhone"];
+        };
+      };
+    };
+  };
+  get_phone_demo_phones__code__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        code: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoPhone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_round_demo_phones__code__rounds_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        code: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoPhone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_chat_demo_phones__code__chat_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        code: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DemoChat"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  pay_from_phone_demo_phones__code__payments_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        code: string;
+      };
       cookie?: never;
     };
     requestBody: {
@@ -2593,7 +2816,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["DemoPayment"];
+          "application/json": components["schemas"]["DemoChat"];
         };
       };
       /** @description Validation Error */
@@ -2607,16 +2830,18 @@ export interface operations {
       };
     };
   };
-  send_complaint_demo_complaints_post: {
+  complain_from_phone_demo_phones__code__complaints_post: {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        code: string;
+      };
       cookie?: never;
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["DemoComplaintIn"];
+        "application/json": components["schemas"]["DemoMessageIn"];
       };
     };
     responses: {
@@ -2626,7 +2851,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Case"];
+          "application/json": components["schemas"]["DemoChat"];
         };
       };
       /** @description Validation Error */

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import * as api from "../api/client";
 import type { User } from "../api/types";
@@ -18,7 +19,8 @@ type State = { user: User | null; notice: string | null } | "loading";
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("loading");
   const queries = useQueryClient();
-  const isActive = useIsActive();
+  // Whoever shows the live demo is holding the phone and not the mouse.
+  const isActive = useIsActive(useLocation().pathname === "/demo" ? 10 : 1);
   const user = state === "loading" ? null : state.user;
 
   const end = useCallback(

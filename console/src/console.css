@@ -1728,136 +1728,61 @@ dialog.drawer {
 /* Live demo */
 .demo {
   display: grid;
-  grid-template-columns: minmax(220px, 0.8fr) minmax(290px, 1fr) minmax(0, 2fr);
+  grid-template-columns: 400px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
-.demo select {
+.demo .qr {
+  display: block;
   width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin: 4px auto 18px;
+}
+.demo .link {
+  margin: 14px 0;
+  text-align: center;
+}
+.demo .link b {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.demo .ways {
+  display: grid;
+  gap: 8px;
+}
+.connected {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 500;
 }
 .layout .finding {
+  margin: 18px 0 8px;
   color: var(--ink);
   font-size: 25px;
   font-weight: 500;
 }
-.choices {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.choices legend {
-  padding: 0 0 6px;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-.choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 13px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #fff;
+.complaint {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px 14px 14px 3px;
+  background: var(--fill);
   color: var(--ink);
-  cursor: pointer;
-}
-.choice.chosen {
-  border-color: #bcd0fb;
-  background: linear-gradient(#f3f7ff, #e3ecff);
-}
-.choice input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--primary);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
 }
 .handset {
-  display: flex;
-  flex-direction: column;
-  height: clamp(440px, calc(100vh - 240px), 620px);
+  height: clamp(480px, calc(100vh - 200px), 700px);
   overflow: hidden;
   border: 9px solid var(--ink);
   border-radius: 40px;
-  background: #efeae2;
   box-shadow: var(--float);
-}
-.handset header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 18px;
-  background: #fff;
-}
-.handset header small {
-  display: block;
-}
-.chat {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 14px;
-  overflow-y: auto;
-}
-.chat-note {
-  align-self: center;
-}
-.bubble {
-  align-self: flex-start;
-  max-width: 88%;
-  padding: 10px 12px;
-  border-radius: 12px 12px 12px 2px;
-  background: #fff;
-  color: #111b21;
-  overflow-wrap: anywhere;
-}
-.bubble small {
-  display: block;
-}
-.bubble.mine {
-  align-self: flex-end;
-  border-radius: 12px 12px 2px 12px;
-  background: #d9fdd3;
-}
-.suggestions {
-  display: grid;
-  gap: 8px;
-  margin-top: auto;
-}
-.suggestions button {
-  padding: 8px 12px;
-  border: 1px solid rgb(18 24 38 / 0.12);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 0.65);
-  font-size: 13px;
-  text-align: start;
-  unicode-bidi: plaintext;
-}
-.suggestions button:hover {
-  background: #fff;
-}
-.handset form {
-  display: flex;
-  gap: 8px;
-  padding: 10px 12px 14px;
-}
-.layout .handset form input {
-  border-radius: 22px;
-  background: #fff;
-  unicode-bidi: plaintext;
-}
-.handset form button {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 50%;
-  background: #0e8a48;
-  color: #fff;
 }
 .progress {
   display: grid;

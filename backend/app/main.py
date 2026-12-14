@@ -40,6 +40,7 @@ from app.core.config import Environment, Settings, get_settings
 from app.correlation.linking import retry_links
 from app.correlation.sweep import sweep_stuck
 from app.db.session import create_engine, create_sessionmaker
+from app.simulator.phones import Phones
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -99,6 +100,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
     app.exception_handler(RequestValidationError)(invalid_request)
     app.state.has_demo = settings.demo
+    app.state.demo_phones = Phones()
     app.state.token_secret = settings.token_secret
     app.state.has_secure_cookies = settings.environment is Environment.PRODUCTION
     # No access check: it needs the database, and the liveness probe must work without one.

@@ -10,13 +10,12 @@ import type {
   Baseline,
   CaseDetail,
   CaseSummary,
-  DemoComplaintIn,
-  DemoPayment,
+  DemoChat,
   DemoPaymentIn,
+  DemoPhone,
   DemoStatus,
   DraftedReply,
   EvidencePack,
-  OpenedCase,
   PaymentTimeline,
   RejectionReason,
 } from "./types";
@@ -110,13 +109,49 @@ export function useDemoStatus() {
   });
 }
 
-export const useMakePayment = () =>
-  useMutation({ mutationFn: (body: DemoPaymentIn) => post<DemoPayment>("/demo/payments", body) });
+const phonePath = (code: string) => `/demo/phones/${code}`;
 
-export const useSendComplaint = () =>
-  useMutation({
-    mutationFn: (body: DemoComplaintIn) => post<OpenedCase>("/demo/complaints", body),
+export const useAddPhone = () => useMutation({ mutationFn: () => post<DemoPhone>("/demo/phones") });
+
+/** What has happened on the customer's phone. */
+export const usePhone = (code: string) =>
+  useLive<DemoPhone>(["demo", "phone", code], phonePath(code));
+
+export function useStartRound(code: string) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: () => post<DemoPhone>(`${phonePath(code)}/rounds`),
+    onSuccess: (phone) => {
+      queries.setQueryData(["demo", "phone", code], phone);
+      return queries.invalidateQueries({ queryKey: ["demo", "chat", code] });
+    },
   });
+}
+
+/** What the customer sees. Like everything the phone does, it needs the code and no sign-in. */
+export const useChat = (code: string) =>
+  useQuery({
+    queryKey: ["demo", "chat", code],
+    queryFn: () => get<DemoChat>(`${phonePath(code)}/chat`),
+    refetchInterval: REFRESH_MS,
+  });
+
+export const usePay = (code: string) =>
+  useFromPhone<DemoPaymentIn>(code, `${phonePath(code)}/payments`);
+
+export const useComplain = (code: string) =>
+  useFromPhone<{ text: string }>(code, `${phonePath(code)}/complaints`);
+
+function useFromPhone<T>(code: string, path: string) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (body: T) => post<DemoChat>(path, body),
+    onSuccess: (chat) => {
+      queries.setQueryData(["demo", "chat", code], chat);
+      return queries.invalidateQueries({ queryKey: ["demo", "phone", code] });
+    },
+  });
+}
 
 export type Decision =
   { kind: "approve" } | { kind: "reject"; reason: RejectionReason; comment: string | null };

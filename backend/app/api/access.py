@@ -39,6 +39,10 @@ PUBLIC: frozenset[Callable[..., Any]] = frozenset(
         events.ingest_event,
         events.ingest_batch,
         complaints.register_complaint,
+        # The customer's phone in the live demo. Its code, made by an officer, is the key.
+        demo.get_chat,
+        demo.pay_from_phone,
+        demo.complain_from_phone,
     }
 )
 
@@ -57,8 +61,9 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     payments.get_timeline: Permission.READ_CASES,
     # The demo ends with a decision on the reply, so it is for those who may take one.
     demo.get_demo_status: Permission.DECIDE_REPLIES,
-    demo.make_payment: Permission.DECIDE_REPLIES,
-    demo.send_complaint: Permission.DECIDE_REPLIES,
+    demo.add_phone: Permission.DECIDE_REPLIES,
+    demo.get_phone: Permission.DECIDE_REPLIES,
+    demo.start_round: Permission.DECIDE_REPLIES,
     drafts.list_drafts: Permission.READ_CASES,
     drafts.approve_draft: Permission.DECIDE_REPLIES,
     drafts.reject_draft: Permission.DECIDE_REPLIES,
