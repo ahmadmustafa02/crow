@@ -27,6 +27,35 @@ _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
 _DATE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({'|'.join(_MONTHS)})[a-z]*\b", re.IGNORECASE)
 _NOON = 12
 
+# How each kind of event may be put into words. A sentence may use only the words of the event
+# it cites, so "HBL returned it" cannot pass by citing the debit.
+_WORDS = {
+    kind: re.compile(rf"\b(?:{words})\b", re.IGNORECASE)
+    for kind, words in {
+        EventType.INITIATED: r"initiated|started|requested",
+        EventType.DEBITED: r"left|leaving|debited|deducted|taken|sent",
+        EventType.FORWARDED: r"passed|forwarded|sent|moved",
+        EventType.TIMED_OUT: (
+            r"(?:not|\w+n't|never) (?:yet )?(?:confirm|answer|respond|repl)\w*"
+            r"|no (?:confirmation|answer|response|reply)|timed out"
+        ),
+        EventType.FAILED: (
+            r"(?:not|\w+n't) accept\w*|fail\w*|declin\w*|reject\w*|unsuccessful|not successful"
+        ),
+        EventType.CREDITED: r"credited|received|arrived|deposited|reached|delivered",
+        EventType.REVERSED: r"returned|refund\w*|revers\w*|sent back|came back",
+    }.items()
+}
+# No event can prove these: something that did not happen, the future, or a length of time.
+_UNPROVABLE = re.compile(
+    r"\b(?:not|never|no|cannot|will|shall|should|soon|tomorrow|going to|expect\w*|guarante\w*"
+    r"|promis\w*|because|due to|safe|lost|within|minutes?|hours?|days?|weeks?)\b|n't\b|'ll\b",
+    re.IGNORECASE,
+)
+
+_AT_THE_CUSTOMERS_BANK = frozenset({EventType.INITIATED, EventType.DEBITED, EventType.REVERSED})
+_YOUR = re.compile(r"\byours?\b", re.IGNORECASE)
+
 
 class TimelineEvent(Protocol):
     """The parts of an event that a sentence can be checked against."""
@@ -91,14 +120,37 @@ def _supports(event: TimelineEvent, sentence: Sentence) -> bool:
     another can still add up to something that never happened.
     """
     local = event.occurred_at.astimezone(PAKISTAN_TIME)
-    involved = {event.sender_institution, event.beneficiary_institution}
     return (
         sentence.event_type is event.event_type
+        and _describes(event.event_type, sentence.text)
         and all(amount == event.amount for amount in _amounts(sentence.text))
         and all(_is_at(local, match) for match in _TIME.finditer(sentence.text))
         and all(_is_on(local, match) for match in _DATE.finditer(sentence.text))
-        and _institutions(sentence.text) <= involved
+        and _is_on_the_right_side(event, sentence.text)
     )
+
+
+def _is_on_the_right_side(event: TimelineEvent, text: str) -> bool:
+    """Whether the sentence keeps the customer's account apart from the recipient's.
+
+    Both can be at the same bank, so its name alone does not tell whose account is meant.
+    """
+    named = _institutions(text)
+    if event.event_type in _AT_THE_CUSTOMERS_BANK:
+        return named <= {event.sender_institution}
+    if _YOUR.search(text):
+        return False
+    if event.event_type is EventType.FORWARDED:
+        return named <= {event.sender_institution, event.beneficiary_institution}
+    return named <= {event.beneficiary_institution}
+
+
+def _describes(kind: EventType, text: str) -> bool:
+    """Whether the text says that this happened, and says nothing else."""
+    text = text.replace("\u2019", "'")
+    rest, found = _WORDS[kind].subn(" ", text)
+    is_about_more = any(words.search(rest) for words in _WORDS.values())
+    return found > 0 and not is_about_more and not _UNPROVABLE.search(rest)
 
 
 def _amounts(text: str) -> list[Decimal]:
