@@ -31,16 +31,19 @@ class ChatCompletionsProvider:
     async def complete(self, messages: Sequence[Message], schema: type[BaseModel]) -> str:
         # The schema goes into the prompt because vendors differ in which parts of JSON Schema
         # they can enforce. The gateway validates every answer, so nothing rests on this.
-        form = Message(
-            "system",
+        form = (
             "Answer with one JSON object that matches this JSON Schema, and nothing else:\n"
-            + json.dumps(schema.model_json_schema()),
+            + json.dumps(schema.model_json_schema())
         )
+        # In one system message: Gemini reads only one of several and drops the rest silently.
+        system = [item.content for item in messages if item.role == "system"]
+        conversation = [item for item in messages if item.role != "system"]
         # No temperature: reasoning models refuse the request if it is set.
         body = {
             "model": self._model,
             "messages": [
-                {"role": item.role, "content": item.content} for item in (form, *messages)
+                {"role": item.role, "content": item.content}
+                for item in (Message("system", "\n\n".join((*system, form))), *conversation)
             ],
             "response_format": {"type": "json_object"},
         }

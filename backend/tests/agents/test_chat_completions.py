@@ -1,4 +1,5 @@
 import json
+from collections.abc import Sequence
 from typing import Any
 
 import httpx
@@ -18,7 +19,9 @@ def _answer(content: object) -> httpx.Response:
 
 
 async def _ask(
-    reply: httpx.Response | httpx.RequestError, api_key: SecretStr | None = None
+    reply: httpx.Response | httpx.RequestError,
+    api_key: SecretStr | None = None,
+    messages: Sequence[Message] = (Message("user", "question"),),
 ) -> tuple[str, httpx.Request]:
     seen: list[httpx.Request] = []
 
@@ -30,7 +33,7 @@ async def _ask(
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
         provider = ChatCompletionsProvider(client, "https://llm.test/v1/", "small", api_key)
-        answer = await provider.complete([Message("user", "question")], Answer)
+        answer = await provider.complete(messages, Answer)
     return answer, seen[0]
 
 
@@ -44,6 +47,18 @@ async def test_request_names_the_model_and_the_expected_form() -> None:
     assert body["model"] == "small"
     assert '"value"' in body["messages"][0]["content"]
     assert body["messages"][1] == {"role": "user", "content": "question"}
+
+
+async def test_instructions_and_form_share_one_system_message() -> None:
+    _, request = await _ask(
+        _answer("{}"), messages=(Message("system", "Be brief."), Message("user", "question"))
+    )
+
+    system, question = json.loads(request.content)["messages"]
+    assert system["role"] == "system"
+    assert system["content"].startswith("Be brief.")
+    assert '"value"' in system["content"]
+    assert question == {"role": "user", "content": "question"}
 
 
 async def test_a_local_model_needs_no_key() -> None:
