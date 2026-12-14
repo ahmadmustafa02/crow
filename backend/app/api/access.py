@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.api import (
     agents,
+    analytics,
     audit,
     auth,
     board,
@@ -44,6 +45,7 @@ NEEDS: dict[Callable[..., Any], Permission] = {
     agents.get_status: Permission.SEE_AGENTS,
     agents.pause: Permission.PAUSE_AGENTS,
     agents.resume: Permission.RESUME_AGENTS,
+    analytics.get_analytics: Permission.READ_ANALYTICS,
     audit.verify_chain: Permission.VERIFY_AUDIT,
     audit.list_case_entries: Permission.READ_CASES,
     board.list_cases: Permission.READ_CASES,

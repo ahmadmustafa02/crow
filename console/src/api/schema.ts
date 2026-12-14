@@ -104,6 +104,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/agents/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Status
+     * @description Say whether agents are running, for the banner on every screen.
+     */
+    get: operations["get_status_agents_status_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/agents/pause": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pause
+     * @description Stop every agent run at its next step. Runs keep their progress.
+     */
+    post: operations["pause_agents_pause_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/agents/resume": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Resume
+     * @description Let agent runs continue from where they stopped.
+     */
+    post: operations["resume_agents_resume_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/audit/verify": {
     parameters: {
       query?: never;
@@ -308,6 +368,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/cases/{case_id}/sla": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Sla
+     * @description Return the case's deadline and how urgent it is now.
+     */
+    get: operations["get_sla_cases__case_id__sla_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/cases/{case_id}/drafts": {
     parameters: {
       query?: never;
@@ -412,6 +492,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/analytics": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Analytics
+     * @description Summarise the cases of the last ``days`` days: what went wrong, where, and how fast.
+     */
+    get: operations["get_analytics_analytics_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -444,6 +544,38 @@ export interface components {
       | "rejected"
       | "sent"
       | "superseded";
+    /** AgentStatus */
+    AgentStatus: {
+      /** Is Paused */
+      is_paused: boolean;
+      /**
+       * Changed By
+       * @description Who last flipped the switch.
+       */
+      changed_by: string | null;
+      /** Reason */
+      reason: string | null;
+      /** Changed At */
+      changed_at: string | null;
+    };
+    /** Analytics */
+    Analytics: {
+      /**
+       * Since
+       * Format: date-time
+       */
+      since: string;
+      cases: components["schemas"]["CaseCounts"];
+      /**
+       * Failures
+       * @description Cases per label of their latest finding. One with two labels counts twice.
+       */
+      failures: components["schemas"]["FailureCount"][];
+      /** Rails */
+      rails: components["schemas"]["RailCount"][];
+      /** Stages */
+      stages: components["schemas"]["StageTime"][];
+    };
     /**
      * ApprovalDecision
      * @enum {string}
@@ -544,6 +676,21 @@ export interface components {
       /** Reference */
       readonly reference: string;
     };
+    /** CaseCounts */
+    CaseCounts: {
+      /** Received */
+      received: number;
+      /**
+       * Linked
+       * @description Cases whose payment is known.
+       */
+      linked: number;
+      /**
+       * Diagnosed
+       * @description Cases with a finding.
+       */
+      diagnosed: number;
+    };
     /** CaseDetail */
     CaseDetail: {
       /**
@@ -586,6 +733,12 @@ export interface components {
       /** Reference */
       readonly reference: string;
     };
+    /**
+     * CaseStage
+     * @description What a case can have reached, in order.
+     * @enum {string}
+     */
+    CaseStage: "finding" | "draft" | "approval" | "resolution";
     /**
      * CaseStatus
      * @enum {string}
@@ -1051,6 +1204,12 @@ export interface components {
        */
       is_signed: boolean;
     };
+    /** FailureCount */
+    FailureCount: {
+      label: components["schemas"]["DiagnosisLabel"];
+      /** Cases */
+      cases: number;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -1182,6 +1341,25 @@ export interface components {
      * @enum {string}
      */
     Rail: "onelink_ibft" | "raast" | "wallet";
+    /** RailCount */
+    RailCount: {
+      rail: components["schemas"]["Rail"];
+      /**
+       * Cases
+       * @description Complaint cases about a payment on this rail.
+       */
+      cases: number;
+      /**
+       * Payments
+       * @description Payments that started in the period.
+       */
+      payments: number;
+      /**
+       * Stuck Payments
+       * @description Those of them that are stuck now.
+       */
+      stuck_payments: number;
+    };
     /** RegisteredComplaint */
     RegisteredComplaint: {
       complaint: components["schemas"]["Complaint"];
@@ -1242,12 +1420,60 @@ export interface components {
      * @enum {string}
      */
     SlaCategory: "category_a" | "category_b" | "major";
+    /** SlaStatus */
+    SlaStatus: {
+      sla_category: components["schemas"]["SlaCategory"];
+      /**
+       * Received At
+       * Format: date-time
+       * @description When the clock started.
+       */
+      received_at: string;
+      /**
+       * Deadline At
+       * Format: date-time
+       */
+      deadline_at: string;
+      band: components["schemas"]["SlaBand"];
+      /**
+       * Remaining Seconds
+       * @description Working time to the deadline. Negative once it has passed. A closed case keeps the value it was closed with.
+       */
+      remaining_seconds: number;
+    };
     /**
      * SourceSystem
      * @description The system of record an event was read from.
      * @enum {string}
      */
     SourceSystem: "wallet_ledger" | "onelink" | "raast";
+    /**
+     * StageTime
+     * @description Time from the complaint until a case reached a stage, nights and weekends included.
+     */
+    StageTime: {
+      stage: components["schemas"]["CaseStage"];
+      /**
+       * Cases
+       * @description Cases that have reached the stage.
+       */
+      cases: number;
+      /**
+       * Median Seconds
+       * @description Null if no case has.
+       */
+      median_seconds: number | null;
+      /**
+       * P90 Seconds
+       * @description 9 in 10 cases were at least this fast.
+       */
+      p90_seconds: number | null;
+    };
+    /** SwitchChange */
+    SwitchChange: {
+      /** Reason */
+      reason: string;
+    };
     /**
      * TierTrigger
      * @description Why a drafted reply needs a second, senior approval.
@@ -1413,6 +1639,106 @@ export interface operations {
     responses: {
       /** @description Successful Response */
       204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  get_status_agents_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentStatus"];
+        };
+      };
+    };
+  };
+  pause_agents_pause_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SwitchChange"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description The switch is unreachable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  resume_agents_resume_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SwitchChange"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AgentStatus"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+      /** @description The switch is unreachable */
+      503: {
         headers: {
           [name: string]: unknown;
         };
@@ -1785,6 +2111,44 @@ export interface operations {
       };
     };
   };
+  get_sla_cases__case_id__sla_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        case_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SlaStatus"];
+        };
+      };
+      /** @description Case not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   list_drafts_cases__case_id__drafts_get: {
     parameters: {
       query?: never;
@@ -2037,6 +2401,37 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_analytics_analytics_get: {
+    parameters: {
+      query?: {
+        days?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Analytics"];
+        };
       };
       /** @description Validation Error */
       422: {

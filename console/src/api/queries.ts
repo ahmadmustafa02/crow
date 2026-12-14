@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useSession } from "../auth/session";
 import { get, post } from "./client";
 import type {
+  Analytics,
   AuditRecord,
   AuditVerification,
   Baseline,
@@ -16,6 +17,7 @@ import type {
 
 // FR-B10.1 asks for changes within 2 seconds.
 const REFRESH_MS = 2_000;
+const ANALYTICS_REFRESH_MS = 10_000;
 
 function useLive<T>(key: readonly string[], path: string, isEnabled = true) {
   const { isActive } = useSession();
@@ -55,6 +57,18 @@ export const usePacks = (caseId: string) =>
 
 export const useBaseline = (caseId: string, isLinked: boolean) =>
   useLive<Baseline>(["case", caseId, "baseline"], `/cases/${caseId}/baseline`, isLinked);
+
+/** Counts every case of the period, so it is refreshed less often than a case is. */
+export function useAnalytics(days: number) {
+  const { isActive } = useSession();
+  return useQuery({
+    queryKey: ["analytics", days],
+    queryFn: () => get<Analytics>(`/analytics?days=${days}`),
+    refetchInterval: isActive ? ANALYTICS_REFRESH_MS : false,
+    refetchOnWindowFocus: false,
+    placeholderData: keepPreviousData,
+  });
+}
 
 /** Checks every entry, so it runs when asked and not every two seconds. */
 export const useVerification = () =>

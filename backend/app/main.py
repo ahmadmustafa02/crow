@@ -20,6 +20,7 @@ from app.agents import control
 from app.agents.runner import serve_cases
 from app.api import (
     agents,
+    analytics,
     audit,
     auth,
     board,
@@ -111,6 +112,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         cases,
         drafts,
         evidence,
+        analytics,
     ):
         app.include_router(module.router, dependencies=[Depends(authorise)])
     return app

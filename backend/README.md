@@ -176,6 +176,7 @@ need a Redis database they may empty, set in `CROW_TEST_REDIS_URL`, for example
 | `app/board` | Lists cases by urgency, with each one's deadline |
 | `app/sla` | SBP deadlines in working days, the holiday calendar and urgency bands |
 | `app/evidence` | Exports a case as a PDF with personal details masked |
+| `app/analytics` | Counts failure types and rails, and measures how long cases take |
 | `app/approvals` | Records decisions on drafted replies and sends the approved ones |
 | `app/auth` | Staff accounts, sign-in, sessions and what each role may do |
 | `app/audit` | Hash-chained audit log; `audit.write()` records every state change |

@@ -15,6 +15,7 @@ class Permission(StrEnum):
     """Whether agents are running, for the banner every screen shows."""
     PAUSE_AGENTS = "pause_agents"
     RESUME_AGENTS = "resume_agents"
+    READ_ANALYTICS = "read_analytics"
 
 
 _READER = frozenset(
@@ -31,8 +32,8 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.OFFICER: _OFFICER,
     # The second approval is decided per reply, in ``app.approvals.service``.
     # BR-29: a senior approver may stop the agents, but only an administrator restarts them.
-    Role.SENIOR_APPROVER: _OFFICER | {Permission.PAUSE_AGENTS},
-    Role.COMPLIANCE_MANAGER: _READER,
+    Role.SENIOR_APPROVER: _OFFICER | {Permission.PAUSE_AGENTS, Permission.READ_ANALYTICS},
+    Role.COMPLIANCE_MANAGER: _READER | {Permission.READ_ANALYTICS},
     # Runs the platform, and has no access to what is in a case.
     Role.ADMINISTRATOR: frozenset(
         {

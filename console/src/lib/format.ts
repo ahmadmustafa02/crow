@@ -38,6 +38,10 @@ export function duration(seconds: number): string {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+/** Time that passed, e.g. 42s. */
+export const elapsed = (seconds: number) =>
+  seconds < 60 ? `${Math.round(seconds)}s` : duration(seconds);
+
 export const endingIn = (account: string) => `ending ${account.slice(-4)}`;
 
 const WORDS: Record<string, string> = {
