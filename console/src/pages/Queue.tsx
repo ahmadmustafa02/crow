@@ -61,8 +61,7 @@ export function Queue() {
         <Problem error={open.error} />
         {open.data && <Board cases={shown} isFiltered={shown.length < cases.length} />}
         <p className="muted small">
-          Deadlines follow the default turnaround times and leave out weekends. Public holidays are
-          not counted yet.
+          Deadlines follow the default turnaround times and leave out weekends and public holidays.
         </p>
       </section>
 
