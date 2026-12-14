@@ -11,6 +11,7 @@ import { Layout } from "./components/Layout";
 import { Agents } from "./pages/Agents";
 import { Analytics } from "./pages/Analytics";
 import { Case } from "./pages/Case";
+import { ControlRoom } from "./pages/ControlRoom";
 import { Demo } from "./pages/Demo";
 import { Finished, ManualReview } from "./pages/Lists";
 import { Overview } from "./pages/Overview";
@@ -24,6 +25,7 @@ export function App() {
         {canReadCases(user) ? (
           <>
             <Route index element={<Queue />} />
+            <Route path="control-room" element={<ControlRoom />} />
             <Route path="review" element={<ManualReview />} />
             <Route path="finished" element={<Finished />} />
             <Route path="cases/:caseId/:tab?" element={<Case />} />

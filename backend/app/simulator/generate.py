@@ -252,6 +252,22 @@ class Payment:
     def debit_only(self) -> None:
         self._ledger("DEBIT", 0)
 
+    def depart(self) -> None:
+        """Take the money and hand the payment to its rail, without an answer yet."""
+        self._ledger("DEBIT", 0)
+        if self.rail is Rail.ONELINK_IBFT:
+            self._switch("FORWARDED", 0)
+        else:
+            self._message("ACSP", 0)
+
+    def arrive(self, at: datetime) -> None:
+        """The other bank confirms that the money is there."""
+        seconds = (at - self.paid_at).total_seconds()
+        if self.rail is Rail.ONELINK_IBFT:
+            self._switch("CREDITED", seconds, response_code="00")
+        else:
+            self._message("ACCC", seconds)
+
     # 1LINK: stuck after 30 minutes without an outcome (BR-14).
     def _onelink(self, outcome: DiagnosisLabel | None) -> None:
         self._ledger("DEBIT", 0)
@@ -294,7 +310,7 @@ class Payment:
         elif outcome is not STUCK:
             self._ledger("CREDIT", self.rng.randint(1, 20))
 
-    def _at(self, seconds: int) -> str:
+    def _at(self, seconds: float) -> str:
         moment = self.paid_at + timedelta(seconds=seconds)
         self.last_record_at = max(moment, self.last_record_at or moment)
         return moment.isoformat()
@@ -325,7 +341,7 @@ class Payment:
             record["endToEndId"] = self.transaction_id
         self._keep(SourceSystem.WALLET_LEDGER, record)
 
-    def _switch(self, status: str, seconds: int, response_code: str | None = None) -> None:
+    def _switch(self, status: str, seconds: float, response_code: str | None = None) -> None:
         record: Record = {
             "transactionId": f"1L-{self.transaction_id}",
             "status": status,
@@ -342,7 +358,7 @@ class Payment:
             record["responseCode"] = response_code
         self._keep(SourceSystem.ONELINK, record)
 
-    def _message(self, status: str, seconds: int, reason_code: str | None = None) -> None:
+    def _message(self, status: str, seconds: float, reason_code: str | None = None) -> None:
         record: Record = {
             "messageId": f"RST-{self.transaction_id}-{status}",
             "endToEndId": self.transaction_id,

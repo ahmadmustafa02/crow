@@ -21,7 +21,9 @@ from app.correlation.timeline import load_events
 from app.db.session import SessionDep
 from app.domain.enums import ActionStatus, ComplaintChannel, EventType, SlaCategory
 from app.models import DraftedAction, Payment
+from app.monitoring.routes import Route
 from app.schemas import Case, ComplaintIn
+from app.schemas.control_room import SilencedRoute, TrafficChange, TrafficStatus
 from app.schemas.demo import (
     DemoChat,
     DemoMessageIn,
@@ -32,6 +34,7 @@ from app.schemas.demo import (
 )
 from app.simulator.live import live_payment
 from app.simulator.phones import Phone, Phones, Round
+from app.simulator.traffic import Traffic
 
 router = APIRouter(prefix="/demo", tags=["demo"])
 
@@ -112,6 +115,39 @@ async def complain_from_phone(
         await session.commit()
         phone.round.case_id, phone.round.text = case.id, message_in.text
         return await _chat(phone, session)
+
+
+@router.get("/traffic")
+async def get_traffic(request: Request) -> TrafficStatus:
+    """Return whether payments are being made up, and which banks were told to be silent."""
+    _require_demo(request)
+    return _describe_traffic(request.app.state.demo_traffic)
+
+
+@router.put("/traffic")
+async def change_traffic(change: TrafficChange, request: Request) -> TrafficStatus:
+    """Start or stop the stream of payments, and choose which routes give no answers.
+
+    Crow is not told. It only sees the records, and in them that answers are missing.
+    """
+    _require_demo(request)
+    traffic: Traffic = request.app.state.demo_traffic
+    if change.is_running:
+        traffic.start(datetime.now(UTC))
+        traffic.silence(frozenset(Route(item.rail, item.bank) for item in change.silenced))
+    else:
+        traffic.stop()
+    return _describe_traffic(traffic)
+
+
+def _describe_traffic(traffic: Traffic) -> TrafficStatus:
+    return TrafficStatus(
+        is_running=traffic.is_running,
+        stops_at=traffic.stops_at,
+        silenced=[
+            SilencedRoute(rail=route.rail, bank=route.bank) for route in sorted(traffic.silenced)
+        ],
+    )
 
 
 def _describe(phone: Phone) -> DemoPhone:

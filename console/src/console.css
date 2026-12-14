@@ -1895,6 +1895,28 @@ dialog.drawer {
     padding: 0 14px;
   }
 }
+/* Eight pages need more room than six. */
+@media (max-width: 1720px) {
+  .top-bar nav:has(> :nth-child(8)) svg {
+    display: none;
+  }
+  .top-bar nav:has(> :nth-child(8)) .tab {
+    padding: 0 14px;
+  }
+}
+@media (max-width: 1500px) {
+  .top-bar:has(nav > :nth-child(8)) .user > :last-child {
+    display: none;
+  }
+  .top-bar:has(nav > :nth-child(8)) .user {
+    padding-right: 5px;
+  }
+}
+@media (max-width: 1320px) {
+  .top-bar nav:has(> :nth-child(8)) .tab {
+    padding: 0 10px;
+  }
+}
 @media (max-width: 1280px) {
   .top-bar .user > :last-child {
     display: none;

@@ -10,6 +10,7 @@ import {
   LogOut,
   type LucideIcon,
   OctagonPause,
+  Radar,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
@@ -126,6 +127,7 @@ function pagesFor(user: User, open: CaseSummary[] | undefined, hasDemo: boolean)
   if (!canReadCases(user)) return [[{ to: "/", name: "Agent control", icon: SlidersHorizontal }]];
   const cases: Page[] = [
     { to: "/", name: "Queue", icon: Inbox, mark: House },
+    { to: "/control-room", name: "Control room", icon: Radar },
     {
       to: "/review",
       name: "Manual review",
