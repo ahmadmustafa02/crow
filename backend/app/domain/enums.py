@@ -188,3 +188,10 @@ class TierTrigger(StrEnum):
     REPEAT_DISPUTES = "repeat_disputes"
     SEVERAL_LABELS = "several_labels"
     FLAGGED_TEXT = "flagged_text"
+
+
+class NoticeKind(StrEnum):
+    """What a message to the customers of an incident tells them."""
+
+    DELAY = "delay"
+    ARRIVAL = "arrival"

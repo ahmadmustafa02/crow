@@ -6,13 +6,15 @@ the environment or open connections.
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from datetime import UTC, datetime
 from functools import partial
 
 import httpx
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.adapters.polling import Poller
 from app.adapters.registry import enabled_adapters
@@ -26,6 +28,7 @@ from app.api import (
     board,
     cases,
     complaints,
+    control_room,
     demo,
     drafts,
     events,
@@ -35,12 +38,15 @@ from app.api import (
 )
 from app.api.access import authorise
 from app.api.errors import invalid_request
+from app.approvals.delivery import MockDelivery
 from app.core.background import run_every
 from app.core.config import Environment, Settings, get_settings
 from app.correlation.linking import retry_links
 from app.correlation.sweep import sweep_stuck
 from app.db.session import create_engine, create_sessionmaker
+from app.monitoring.incidents import watch_routes
 from app.simulator.phones import Phones
+from app.simulator.traffic import TICK_SECONDS, Traffic, drive
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -61,6 +67,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for name, job, interval in (
                 ("stuck-payment sweep", sweep_stuck, settings.stuck_sweep_interval_seconds),
                 ("complaint link retry", retry_links, settings.link_retry_interval_seconds),
+                (
+                    "route watch",
+                    partial(watch_routes, delivery=MockDelivery()),
+                    settings.route_watch_interval_seconds,
+                ),
             )
         ]
         background.append(
@@ -85,12 +96,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
             for adapter in enabled_adapters(settings, source_client)
         ]
+        traffic: Traffic = app.state.demo_traffic
+
+        async def drive_traffic() -> None:
+            await drive(traffic, sessionmaker, datetime.now(UTC))
+
+        if settings.demo:
+            background.append(
+                asyncio.create_task(run_every(TICK_SECONDS, drive_traffic, name="demo traffic"))
+            )
         try:
             yield
         finally:
             for task in background:
                 task.cancel()
             await asyncio.gather(*background, return_exceptions=True)
+            # Answer what is still on its way, or it would count as stuck after the restart.
+            traffic.finish()
+            with suppress(SQLAlchemyError):
+                await drive_traffic()
             await source_client.aclose()
             control.use(None)
             if redis is not None:
@@ -101,6 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.exception_handler(RequestValidationError)(invalid_request)
     app.state.has_demo = settings.demo
     app.state.demo_phones = Phones()
+    app.state.demo_traffic = Traffic()
     app.state.token_secret = settings.token_secret
     app.state.has_secure_cookies = settings.environment is Environment.PRODUCTION
     # No access check: it needs the database, and the liveness probe must work without one.
@@ -117,6 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         drafts,
         evidence,
         analytics,
+        control_room,
         demo,
     ):
         app.include_router(module.router, dependencies=[Depends(authorise)])

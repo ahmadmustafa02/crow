@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     database_pool_size: int = 10
     stuck_sweep_interval_seconds: float = Field(default=30, gt=0)
     link_retry_interval_seconds: float = Field(default=60, gt=0)
+    route_watch_interval_seconds: float = Field(default=2, gt=0)
 
     case_run_interval_seconds: float = Field(default=2, gt=0)
 

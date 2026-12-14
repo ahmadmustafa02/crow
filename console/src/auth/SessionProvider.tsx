@@ -19,8 +19,9 @@ type State = { user: User | null; notice: string | null } | "loading";
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>("loading");
   const queries = useQueryClient();
-  // Whoever shows the live demo is holding the phone and not the mouse.
-  const isActive = useIsActive(useLocation().pathname === "/demo" ? 10 : 1);
+  // On these pages people look on, or hold the phone and not the mouse.
+  const isWatching = ["/demo", "/control-room"].includes(useLocation().pathname);
+  const isActive = useIsActive(isWatching ? 10 : 1);
   const user = state === "loading" ? null : state.user;
 
   const end = useCallback(

@@ -512,6 +512,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/control-room": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Control Room
+     * @description Return every route, the payments on them and the current incident.
+     */
+    get: operations["get_control_room_control_room_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/control-room/messages/{message_id}/approve": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Approve Message
+     * @description Approve exactly the text that was shown, for every customer of the incident.
+     */
+    post: operations["approve_message_control_room_messages__message_id__approve_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/demo": {
     parameters: {
       query?: never;
@@ -652,6 +692,32 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/demo/traffic": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Traffic
+     * @description Return whether payments are being made up, and which banks were told to be silent.
+     */
+    get: operations["get_traffic_demo_traffic_get"];
+    /**
+     * Change Traffic
+     * @description Start or stop the stream of payments, and choose which routes give no answers.
+     *
+     *     Crow is not told. It only sees the records, and in them that answers are missing.
+     */
+    put: operations["change_traffic_demo_traffic_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -721,6 +787,11 @@ export interface components {
      * @enum {string}
      */
     ApprovalDecision: "approve" | "reject";
+    /** ApproveNotice */
+    ApproveNotice: {
+      /** Content Hash */
+      content_hash: string;
+    };
     /** ApproveReply */
     ApproveReply: {
       /** Content Hash */
@@ -1052,6 +1123,30 @@ export interface components {
        * @description Any transaction reference the customer quotes (RRN, STAN, receipt).
        */
       reference?: string | null;
+    };
+    /** ControlRoom */
+    ControlRoom: {
+      /**
+       * Now
+       * Format: date-time
+       * @description The server's time, which every other time refers to.
+       */
+      now: string;
+      /** Routes */
+      routes: components["schemas"]["RouteStatus"][];
+      /** Moving */
+      moving: components["schemas"]["MovingPayment"][];
+      /**
+       * Per Minute
+       * @description Payments sent in the last minute.
+       */
+      per_minute: number;
+      /** Volumes */
+      volumes: components["schemas"]["Volume"][];
+      /** @description The one that needs attention. */
+      incident: components["schemas"]["IncidentStatus"] | null;
+      /** Past */
+      past: components["schemas"]["IncidentStatus"][];
     };
     /**
      * CorrelationOutcome
@@ -1441,6 +1536,74 @@ export interface components {
        */
       status: "ok";
     };
+    /** IncidentStatus */
+    IncidentStatus: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Reference */
+      reference: string;
+      /** Rails */
+      rails: components["schemas"]["Rail"][];
+      /** Banks */
+      banks: string[];
+      /**
+       * Is Whole Bank
+       * @description Every rail to the bank is silent.
+       */
+      is_whole_bank: boolean;
+      /**
+       * Is Whole Rail
+       * @description Every bank on the rail is silent.
+       */
+      is_whole_rail: boolean;
+      /**
+       * Started At
+       * Format: date-time
+       */
+      started_at: string;
+      /**
+       * Noticed At
+       * Format: date-time
+       */
+      noticed_at: string;
+      /**
+       * Answering Since
+       * @description When the first answer came after the silence.
+       */
+      answering_since: string | null;
+      /** Recovered At */
+      recovered_at: string | null;
+      /** Payments */
+      payments: number;
+      /** Waiting */
+      waiting: number;
+      /**
+       * Waiting Amount
+       * @description In whole rupees.
+       */
+      waiting_amount: number;
+      /**
+       * Amount
+       * @description Of all its payments, in whole rupees.
+       */
+      amount: number;
+      /** Arrived */
+      arrived: number;
+      /**
+       * Not Arrived
+       * @description Answered, but failed or returned.
+       */
+      not_arrived: number;
+      /** Complaints */
+      complaints: number;
+      /** First Complaint At */
+      first_complaint_at: string | null;
+      /** Notices */
+      notices: components["schemas"]["Notice"][];
+    };
     /** IngestedEvent */
     IngestedEvent: {
       event: components["schemas"]["Event"];
@@ -1471,6 +1634,57 @@ export interface components {
      * @enum {string}
      */
     LinkSignal: "amount" | "account" | "time" | "institution" | "reference";
+    /** MovingPayment */
+    MovingPayment: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      rail: components["schemas"]["Rail"];
+      /** Bank */
+      bank: string;
+      /** Amount */
+      amount: string;
+      /**
+       * Sent At
+       * Format: date-time
+       */
+      sent_at: string;
+      /** Answered At */
+      answered_at: string | null;
+    };
+    /** Notice */
+    Notice: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      kind: components["schemas"]["NoticeKind"];
+      /** Content */
+      content: string;
+      /** Content Hash */
+      content_hash: string;
+      /** Approved At */
+      approved_at: string | null;
+      /**
+       * Approved By
+       * @description The name of who approved it.
+       */
+      approved_by: string | null;
+      /**
+       * Recipients
+       * @description Customers it was sent to, or would be now.
+       */
+      recipients: number;
+    };
+    /**
+     * NoticeKind
+     * @description What a message to the customers of an incident tells them.
+     * @enum {string}
+     */
+    NoticeKind: "delay" | "arrival";
     /** Payment */
     Payment: {
       /**
@@ -1611,6 +1825,29 @@ export interface components {
      * @enum {string}
      */
     Role: "officer" | "senior_approver" | "compliance_manager" | "administrator";
+    /** RouteStatus */
+    RouteStatus: {
+      rail: components["schemas"]["Rail"];
+      /** Bank */
+      bank: string;
+      /** Is Silent */
+      is_silent: boolean;
+      /**
+       * Usual Seconds
+       * @description How long an answer usually takes.
+       */
+      usual_seconds: number | null;
+      /**
+       * Limit Seconds
+       * @description After this long a payment is overdue.
+       */
+      limit_seconds: number;
+      /**
+       * Last Answers
+       * @description Whether each of the latest payments has its answer, oldest first. Payments that are not overdue yet are left out.
+       */
+      last_answers: boolean[];
+    };
     /**
      * Sentence
      * @description One sentence of a reply, with the evidence for it if it states a fact.
@@ -1626,6 +1863,12 @@ export interface components {
       event_ids: string[];
       /** @description What the sentence says happened, if it states a fact. */
       event_type?: components["schemas"]["EventType"] | null;
+    };
+    /** SilencedRoute */
+    SilencedRoute: {
+      rail: components["schemas"]["Rail"];
+      /** Bank */
+      bank: string;
     };
     /**
      * SlaBand
@@ -1710,6 +1953,25 @@ export interface components {
        */
       is_anomaly: boolean;
     };
+    /** TrafficChange */
+    TrafficChange: {
+      /** Is Running */
+      is_running: boolean;
+      /**
+       * Silenced
+       * @default []
+       */
+      silenced: components["schemas"]["SilencedRoute"][];
+    };
+    /** TrafficStatus */
+    TrafficStatus: {
+      /** Is Running */
+      is_running: boolean;
+      /** Stops At */
+      stops_at: string | null;
+      /** Silenced */
+      silenced: components["schemas"]["SilencedRoute"][];
+    };
     /** ValidationError */
     ValidationError: {
       /** Location */
@@ -1722,6 +1984,29 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /**
+     * Volume
+     * @description The payments sent in one short period.
+     */
+    Volume: {
+      /**
+       * Starts At
+       * Format: date-time
+       */
+      starts_at: string;
+      /** Answered */
+      answered: number;
+      /**
+       * Waiting
+       * @description Overdue, and still without an answer.
+       */
+      waiting: number;
+      /**
+       * Late
+       * @description Answered, but after they were overdue.
+       */
+      late: number;
     };
   };
   responses: never;
@@ -2662,6 +2947,75 @@ export interface operations {
       };
     };
   };
+  get_control_room_control_room_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ControlRoom"];
+        };
+      };
+    };
+  };
+  approve_message_control_room_messages__message_id__approve_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        message_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApproveNotice"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ControlRoom"];
+        };
+      };
+      /** @description Message not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Changed, already approved or too late */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_demo_status_demo_get: {
     parameters: {
       query?: never;
@@ -2852,6 +3206,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DemoChat"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_traffic_demo_traffic_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrafficStatus"];
+        };
+      };
+    };
+  };
+  change_traffic_demo_traffic_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TrafficChange"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["TrafficStatus"];
         };
       };
       /** @description Validation Error */

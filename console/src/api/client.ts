@@ -59,6 +59,10 @@ export async function post<T>(path: string, body?: unknown): Promise<T> {
   return (await (await authorised(path, "POST", body)).json()) as T;
 }
 
+export async function put<T>(path: string, body: unknown): Promise<T> {
+  return (await (await authorised(path, "PUT", body)).json()) as T;
+}
+
 export async function getFile(path: string): Promise<Blob> {
   return (await authorised(path, "GET")).blob();
 }

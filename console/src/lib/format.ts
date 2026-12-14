@@ -72,6 +72,7 @@ const WORDS: Record<string, string> = {
   JAZZCASH: "JazzCash",
   MEEZAN: "Meezan Bank",
   SADAPAY: "SadaPay",
+  raast: "Raast",
   onelink: "1LINK",
   onelink_ibft: "1LINK",
   whatsapp: "WhatsApp",

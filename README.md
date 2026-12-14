@@ -13,7 +13,7 @@ without an explicit, audited human approval.
 
 | Path | Contents |
 | --- | --- |
-| `backend/` | FastAPI service, agent worker, adapters, correlation, audit, SLA, simulator |
+| `backend/` | FastAPI service, agent worker, adapters, correlation, route monitoring, audit, SLA, simulator |
 | `console/` | React and TypeScript operations console |
 | `infra/` | Caddy, the console image, the demo seed script and how to deploy |
 

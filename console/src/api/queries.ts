@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { canDecide, canReadCases, useSession } from "../auth/session";
-import { get, post } from "./client";
+import { get, post, put } from "./client";
 import type {
   AgentStatus,
   Analytics,
@@ -10,27 +10,38 @@ import type {
   Baseline,
   CaseDetail,
   CaseSummary,
+  ControlRoom,
   DemoChat,
   DemoPaymentIn,
   DemoPhone,
   DemoStatus,
   DraftedReply,
   EvidencePack,
+  Notice,
   PaymentTimeline,
   RejectionReason,
+  TrafficChange,
+  TrafficStatus,
 } from "./types";
 
 // FR-B10.1 asks for changes within 2 seconds.
 const REFRESH_MS = 2_000;
+// Payments are drawn while they move, which needs news more often.
+const CONTROL_ROOM_REFRESH_MS = 1_000;
 const ANALYTICS_REFRESH_MS = 10_000;
 
-function useLive<T>(key: readonly string[], path: string, isEnabled = true) {
+function useLive<T>(
+  key: readonly string[],
+  path: string,
+  isEnabled = true,
+  refreshMs = REFRESH_MS,
+) {
   const { isActive } = useSession();
   return useQuery({
     queryKey: key,
     queryFn: () => get<T>(path),
     enabled: isEnabled,
-    refetchInterval: isActive ? REFRESH_MS : false,
+    refetchInterval: isActive ? refreshMs : false,
     refetchOnWindowFocus: false,
   });
 }
@@ -150,6 +161,32 @@ function useFromPhone<T>(code: string, path: string) {
       queries.setQueryData(["demo", "chat", code], chat);
       return queries.invalidateQueries({ queryKey: ["demo", "phone", code] });
     },
+  });
+}
+
+export const useControlRoom = () =>
+  useLive<ControlRoom>(["control-room"], "/control-room", true, CONTROL_ROOM_REFRESH_MS);
+
+/** Approve a message to the customers of an incident, as it was on the screen (BR-28). */
+export function useApproveNotice() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (notice: Notice) =>
+      post<ControlRoom>(`/control-room/messages/${notice.id}/approve`, {
+        content_hash: notice.content_hash,
+      }),
+    onSuccess: (room) => queries.setQueryData(["control-room"], room),
+    onError: () => queries.invalidateQueries({ queryKey: ["control-room"] }),
+  });
+}
+
+export const useTraffic = () => useLive<TrafficStatus>(["demo", "traffic"], "/demo/traffic");
+
+export function useChangeTraffic() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (change: TrafficChange) => put<TrafficStatus>("/demo/traffic", change),
+    onSuccess: (traffic) => queries.setQueryData(["demo", "traffic"], traffic),
   });
 }
 
