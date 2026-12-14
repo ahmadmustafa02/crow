@@ -1,9 +1,10 @@
 import { Link, Route, Routes } from "react-router-dom";
 
-import { canReadAnalytics, canReadCases, useSession } from "./auth/session";
+import { canDecide, canReadAnalytics, canReadCases, useSession } from "./auth/session";
 import { Layout } from "./components/Layout";
 import { Analytics } from "./pages/Analytics";
 import { Case } from "./pages/Case";
+import { Demo } from "./pages/Demo";
 import { Queue } from "./pages/Queue";
 import { System } from "./pages/System";
 
@@ -21,6 +22,7 @@ export function App() {
           <Route index element={<System />} />
         )}
         {canReadAnalytics(user) && <Route path="analytics" element={<Analytics />} />}
+        {canDecide(user) && <Route path="demo" element={<Demo />} />}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

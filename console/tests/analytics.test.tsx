@@ -82,5 +82,5 @@ test("officers and administrators are not offered analytics", () => {
     expect(screen.getByText("Nothing to show here")).toBeTruthy();
     cleanup();
   }
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(fetchMock.mock.calls.filter(([path]) => String(path).includes("analytics"))).toEqual([]);
 });

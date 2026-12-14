@@ -26,6 +26,7 @@ from app.api import (
     board,
     cases,
     complaints,
+    demo,
     drafts,
     events,
     evidence,
@@ -97,6 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="Crow API", version="0.1.0", lifespan=lifespan)
     app.exception_handler(RequestValidationError)(invalid_request)
+    app.state.has_demo = settings.demo
     app.state.token_secret = settings.token_secret
     app.state.has_secure_cookies = settings.environment is Environment.PRODUCTION
     # No access check: it needs the database, and the liveness probe must work without one.
@@ -113,6 +115,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         drafts,
         evidence,
         analytics,
+        demo,
     ):
         app.include_router(module.router, dependencies=[Depends(authorise)])
     return app

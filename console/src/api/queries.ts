@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useSession } from "../auth/session";
+import { canDecide, useSession } from "../auth/session";
 import { get, post } from "./client";
 import type {
   Analytics,
@@ -9,8 +9,13 @@ import type {
   Baseline,
   CaseDetail,
   CaseSummary,
+  DemoComplaintIn,
+  DemoPayment,
+  DemoPaymentIn,
+  DemoStatus,
   DraftedReply,
   EvidencePack,
+  OpenedCase,
   PaymentTimeline,
   RejectionReason,
 } from "./types";
@@ -76,6 +81,25 @@ export const useVerification = () =>
     queryKey: ["verification"],
     queryFn: () => get<AuditVerification>("/audit/verify"),
     refetchOnWindowFocus: false,
+  });
+
+/** Whether this installation offers the live demo, to those who may use it. */
+export function useDemoStatus() {
+  const { user } = useSession();
+  return useQuery({
+    queryKey: ["demo"],
+    queryFn: () => get<DemoStatus>("/demo"),
+    enabled: canDecide(user),
+    staleTime: Infinity,
+  });
+}
+
+export const useMakePayment = () =>
+  useMutation({ mutationFn: (body: DemoPaymentIn) => post<DemoPayment>("/demo/payments", body) });
+
+export const useSendComplaint = () =>
+  useMutation({
+    mutationFn: (body: DemoComplaintIn) => post<OpenedCase>("/demo/complaints", body),
   });
 
 export type Decision =

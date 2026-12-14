@@ -1,6 +1,7 @@
 import { LayoutGrid, LogOut } from "lucide-react";
 import { Link, Outlet, useMatch } from "react-router-dom";
 
+import { useDemoStatus } from "../api/queries";
 import { canReadAnalytics, useSession } from "../auth/session";
 import { ROLE_NAMES } from "../lib/format";
 import { CrowMark } from "./CrowMark";
@@ -8,6 +9,8 @@ import { CrowMark } from "./CrowMark";
 export function Layout() {
   const { user, isActive, signOut } = useSession();
   const isOnAnalytics = useMatch("/analytics") !== null;
+  const isOnDemo = useMatch("/demo") !== null;
+  const demo = useDemoStatus();
   return (
     <div className="layout">
       <nav className="rail" aria-label="Main">
@@ -18,12 +21,17 @@ export function Layout() {
       </nav>
       <div className="page">
         <header className="top-bar">
-          <Link to="/" className={isOnAnalytics ? "top-tab" : "top-tab active"}>
+          <Link to="/" className={isOnAnalytics || isOnDemo ? "top-tab" : "top-tab active"}>
             {user.role === "administrator" ? "System" : "Queue"}
           </Link>
           {canReadAnalytics(user) && (
             <Link to="/analytics" className={isOnAnalytics ? "top-tab active" : "top-tab"}>
               Analytics
+            </Link>
+          )}
+          {demo.data?.is_enabled && (
+            <Link to="/demo" className={isOnDemo ? "top-tab active" : "top-tab"}>
+              Live demo
             </Link>
           )}
           <span className="spacer" />

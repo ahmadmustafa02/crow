@@ -815,6 +815,244 @@ td {
 .swatch.longer {
   background: var(--primary-tint);
 }
+/* Live demo */
+.demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 6px 4px 0;
+}
+.demo {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(290px, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.demo select {
+  width: 100%;
+}
+.choices {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices legend {
+  padding: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.choice.chosen {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.choice input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.handset {
+  display: flex;
+  flex-direction: column;
+  height: clamp(440px, calc(100vh - 175px), 620px);
+  overflow: hidden;
+  border: 9px solid var(--ink);
+  border-radius: 40px;
+  background: #efeae2;
+}
+.handset header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  background: #fff;
+}
+.handset header small {
+  display: block;
+}
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 14px;
+  overflow-y: auto;
+}
+.chat-note {
+  align-self: center;
+  color: var(--muted);
+}
+.bubble {
+  align-self: flex-start;
+  max-width: 88%;
+  padding: 10px 12px;
+  border-radius: 12px 12px 12px 2px;
+  background: #fff;
+  color: #111b21;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.bubble small {
+  display: block;
+}
+.bubble.mine {
+  align-self: flex-end;
+  border-radius: 12px 12px 2px 12px;
+  background: #d9fdd3;
+}
+.suggestions {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+.suggestions button {
+  padding: 8px 12px;
+  border: 1px solid rgb(18 24 38 / 0.12);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.65);
+  font-size: 13px;
+  text-align: start;
+  unicode-bidi: plaintext;
+}
+.suggestions button:hover {
+  background: #fff;
+}
+.handset form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 14px;
+}
+.handset form input {
+  border-radius: 22px;
+  background: #fff;
+  unicode-bidi: plaintext;
+}
+.handset form button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: #0e8a48;
+  color: #fff;
+}
+.progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+}
+.steps li > div {
+  flex: 1;
+  min-width: 0;
+}
+.steps small {
+  display: block;
+}
+.steps time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.steps .later b {
+  color: var(--faint);
+}
+.step-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--faint);
+}
+.done .step-icon {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.working .step-icon {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.person .step-icon {
+  background: var(--yellow-soft);
+  color: var(--yellow);
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--green-soft);
+  color: var(--green);
+}
+.verdict.wrong {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.verdict small {
+  display: block;
+}
+.verdict b {
+  font-size: 17px;
+}
+.verdict > :last-child {
+  margin-left: auto;
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+.arrives {
+  animation: arrive 0.35s ease-out;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .arrives {
+    animation: none;
+  }
+}
+
 .updating {
   opacity: 0.6;
 }
@@ -822,7 +1060,8 @@ td {
 @media (max-width: 1100px) {
   .halves,
   .thirds,
-  .main-and-side {
+  .main-and-side,
+  .demo {
     grid-template-columns: minmax(0, 1fr);
   }
 }
