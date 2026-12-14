@@ -46,6 +46,10 @@ services:
       CROW_WALLET_URL: http://mocks:8001/mock/wallet/ledger
       CROW_ONELINK_URL: http://mocks:8001/mock/1link/ibft/status
       CROW_RAAST_URL: http://mocks:8001/mock/raast/messages
+      # Passed on only if .env sets them. Without them the fixed rules make the finding.
+      CROW_LLM_URL:
+      CROW_LLM_MODEL:
+      CROW_LLM_API_KEY:
     depends_on:
       postgres:
         condition: service_healthy

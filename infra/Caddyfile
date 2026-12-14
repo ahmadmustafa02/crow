@@ -5,6 +5,11 @@
 
 	# The console calls /api on its own address, so the refresh cookie stays same-site.
 	handle_path /api/* {
+		# Payment events and complaints come from other systems and are not signed yet, so
+		# they are only accepted inside the Docker network, never from the internet.
+		@intake path /events /events/* /complaints /complaints/*
+		respond @intake 403
+
 		reverse_proxy api:8000
 	}
 

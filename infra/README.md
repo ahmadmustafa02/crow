@@ -18,11 +18,16 @@ Open <http://localhost> and sign in as `officer@kestrelpay.example` with
 `CROW_DEMO_PASSWORD`. The other demo accounts are `senior@`, `compliance@` and `admin@` at the
 same domain.
 
-To load simulated traffic on top:
+To load simulated traffic on top, from two days ago so that the cases are still open and show
+up in the analytics:
 
 ```sh
-docker compose exec api crow-sim run --seed 20261020 --n 5000 --out /tmp/sim-runs
+docker compose exec api crow-sim run --seed 7 --n 300 --out /tmp/sim-runs \
+  --start "$(docker compose exec -T api date -d '2 days ago' +%F)"
 ```
+
+Events and complaints are only accepted inside the Docker network. Caddy refuses them from
+outside, because they are not signed yet.
 
 Useful commands:
 
@@ -53,16 +58,38 @@ Useful commands:
 
 5. Point a domain at the VM's IP with an A record. Without one, `<ip>.sslip.io` resolves to
    the IP and works with Let's Encrypt.
-6. Clone the repository, then in `.env` set `CROW_SITE_ADDRESS` to that domain:
+6. Clone the repository, which is private and so needs a read-only deploy key, then in `.env` set
+   `CROW_SITE_ADDRESS` to that domain:
 
    ```sh
-   git clone https://github.com/ahmadmustafa02/crow.git && cd crow
+   git clone git@github.com:ahmadmustafa02/crow.git && cd crow
    cp .env.example .env && nano .env
    docker compose up -d --build
    ./infra/seed.sh
    ```
 
 Caddy obtains the HTTPS certificate on the first request and renews it by itself.
+
+## On an Azure VM
+
+A `B2als v2` (2 vCPUs, 4 GB) with Ubuntu 24.04 is enough. The steps are the same, except that:
+
+- Ports 80 and 443 are opened in the VM's network security group. Skip step 3, and allow SSH only
+  from your own address.
+- The public IP has a free name: set its DNS name label and use
+  `<label>.<region>.cloudapp.azure.com` as `CROW_SITE_ADDRESS`.
+- Containers need smaller packets. With Docker's default of 1500 bytes, connections to PyPI hang and
+  the build fails. After step 4:
+
+  ```sh
+  echo '{"mtu": 1400, "default-network-opts": {"bridge": {"com.docker.network.driver.mtu": "1400"}}}' |
+    sudo tee /etc/docker/daemon.json
+  sudo systemctl restart docker
+  ```
+
+Stop the VM in the portal when it is not needed. A stopped VM costs only its disk and address.
+
+## Updating
 
 To update the deployment to the latest `main`:
 
