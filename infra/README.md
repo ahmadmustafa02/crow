@@ -18,11 +18,16 @@ Open <http://localhost> and sign in as `officer@kestrelpay.example` with
 `CROW_DEMO_PASSWORD`. The other demo accounts are `senior@`, `compliance@` and `admin@` at the
 same domain.
 
-To load simulated traffic on top:
+To load simulated traffic on top, from two days ago so that the cases are still open and show
+up in the analytics:
 
 ```sh
-docker compose exec api crow-sim run --seed 20261020 --n 5000 --out /tmp/sim-runs
+docker compose exec api crow-sim run --seed 7 --n 300 --out /tmp/sim-runs \
+  --start "$(docker compose exec -T api date -d '2 days ago' +%F)"
 ```
+
+Events and complaints are only accepted inside the Docker network. Caddy refuses them from
+outside, because they are not signed yet.
 
 Useful commands:
 
@@ -53,10 +58,10 @@ Useful commands:
 
 5. Point a domain at the VM's IP with an A record. Without one, `<ip>.sslip.io` resolves to
    the IP and works with Let's Encrypt.
-6. Clone the repository, then in `.env` set `CROW_SITE_ADDRESS` to that domain:
+6. Clone the repository, which is private and so needs a read-only deploy key, then in `.env` set `CROW_SITE_ADDRESS` to that domain:
 
    ```sh
-   git clone https://github.com/ahmadmustafa02/crow.git && cd crow
+   git clone git@github.com:ahmadmustafa02/crow.git && cd crow
    cp .env.example .env && nano .env
    docker compose up -d --build
    ./infra/seed.sh
