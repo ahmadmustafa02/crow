@@ -12,6 +12,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+import httpx
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.errors import GraphRecursionError
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.agents.control import AgentsPausedError, is_paused
 from app.agents.graph import CaseGraph, build_graph, hand_to_person
+from app.agents.investigator import by_rules, configured_investigator
 from app.agents.llm import Model
 from app.agents.mock_provider import MockProvider
 from app.agents.waiting import is_processing
@@ -49,8 +51,18 @@ _RUNNABLE = (CaseStatus.INVESTIGATING, CaseStatus.EXECUTING)
 
 async def serve_cases(settings: Settings, sessionmaker: async_sessionmaker[AsyncSession]) -> None:
     """Keep every case moving. Returns only by raising, if its storage cannot be opened."""
-    async with open_checkpointer(settings) as checkpointer:
-        graph = build_graph(sessionmaker, Model(MockProvider()), MockDelivery(), checkpointer)
+    async with (
+        open_checkpointer(settings) as checkpointer,
+        httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client,
+    ):
+        investigator = configured_investigator(settings, client, sessionmaker)
+        graph = build_graph(
+            sessionmaker,
+            Model(MockProvider()),
+            MockDelivery(),
+            checkpointer,
+            investigator.investigate_or_use_rules if investigator else by_rules,
+        )
         await run_every(
             settings.case_run_interval_seconds,
             partial(advance_cases, sessionmaker, graph),

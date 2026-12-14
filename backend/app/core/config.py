@@ -49,6 +49,13 @@ class Settings(BaseSettings):
     source_poll_interval_seconds: float = Field(default=15, gt=0)
     source_timeout_seconds: float = Field(default=10, gt=0)
 
+    # The language model that investigates cases. Any service with the OpenAI chat completions
+    # API will do. Without one, the fixed rules make the finding.
+    llm_url: HttpUrl | None = None
+    llm_model: str | None = None
+    llm_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = Field(default=30, gt=0)
+
     @model_validator(mode="after")
     def _has_own_secret_in_production(self) -> Self:
         is_set = "token_secret" in self.model_fields_set
@@ -56,6 +63,12 @@ class Settings(BaseSettings):
             raise ValueError("CROW_TOKEN_SECRET must be set in production")
         if self.environment is Environment.PRODUCTION and self.redis_url is None:
             raise ValueError("CROW_REDIS_URL must be set in production")
+        return self
+
+    @model_validator(mode="after")
+    def _names_the_model(self) -> Self:
+        if (self.llm_url is None) != (self.llm_model is None):
+            raise ValueError("set CROW_LLM_URL and CROW_LLM_MODEL together, or neither")
         return self
 
 

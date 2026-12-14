@@ -55,6 +55,24 @@ service starts; Alembic only creates the schema.
 
 Replies are written by a mock provider that fills templates, and nothing is really sent.
 
+## Investigating with a model
+
+Fixed rules make the finding until a language model is configured. Any service with the OpenAI
+chat completions API works, including Gemini, Groq, OpenRouter and a local Ollama:
+
+```sh
+CROW_LLM_URL=https://api.openai.com/v1
+CROW_LLM_MODEL=<model name>
+CROW_LLM_API_KEY=<key>
+```
+
+The model gets the complaint and the payment's timeline, and can search the same account's other
+payments. Account numbers, references, CNICs and phone numbers are not sent; names in a complaint
+are. A finding that the records contradict is sent back to the model, and after 6 answers without
+a proved one the case goes to a person. While the service cannot be reached the rules decide
+again, and it is tried again a minute later. The console shows which of the two made each
+finding, and the audit log keeps the steps.
+
 ## Stopping the agents
 
 `POST /agents/pause` stops every run before its next step; `POST /agents/resume` lets them
