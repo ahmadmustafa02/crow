@@ -58,7 +58,8 @@ Useful commands:
 
 5. Point a domain at the VM's IP with an A record. Without one, `<ip>.sslip.io` resolves to
    the IP and works with Let's Encrypt.
-6. Clone the repository, which is private and so needs a read-only deploy key, then in `.env` set `CROW_SITE_ADDRESS` to that domain:
+6. Clone the repository, which is private and so needs a read-only deploy key, then in `.env` set
+   `CROW_SITE_ADDRESS` to that domain:
 
    ```sh
    git clone git@github.com:ahmadmustafa02/crow.git && cd crow
@@ -68,6 +69,27 @@ Useful commands:
    ```
 
 Caddy obtains the HTTPS certificate on the first request and renews it by itself.
+
+## On an Azure VM
+
+A `B2als v2` (2 vCPUs, 4 GB) with Ubuntu 24.04 is enough. The steps are the same, except that:
+
+- Ports 80 and 443 are opened in the VM's network security group. Skip step 3, and allow SSH only
+  from your own address.
+- The public IP has a free name: set its DNS name label and use
+  `<label>.<region>.cloudapp.azure.com` as `CROW_SITE_ADDRESS`.
+- Containers need smaller packets. With Docker's default of 1500 bytes, connections to PyPI hang and
+  the build fails. After step 4:
+
+  ```sh
+  echo '{"mtu": 1400, "default-network-opts": {"bridge": {"com.docker.network.driver.mtu": "1400"}}}' |
+    sudo tee /etc/docker/daemon.json
+  sudo systemctl restart docker
+  ```
+
+Stop the VM in the portal when it is not needed. A stopped VM costs only its disk and address.
+
+## Updating
 
 To update the deployment to the latest `main`:
 
