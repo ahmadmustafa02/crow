@@ -1,4 +1,4 @@
-import type { CaseSummary } from "../api/types";
+import type { CaseSummary, User } from "../api/types";
 import { dayNumber } from "./format";
 
 const DAY_MS = 86_400_000;
@@ -41,6 +41,24 @@ export function span(
   const to = place(end + 1);
   const at = place((now.getTime() + PAKISTAN_MS) / DAY_MS);
   return { from, to, passed: Math.min(Math.max(((at - from) / (to - from)) * 100, 0), 100) };
+}
+
+const VIEWS = ["all", "waiting", "person", "finished"] as const;
+export type View = (typeof VIEWS)[number];
+
+/** Which cases the address asks for, e.g. ``/?show=waiting``. */
+export const viewOf = (params: URLSearchParams): View =>
+  VIEWS.find((view) => view === params.get("show")) ?? "all";
+
+/** Whether an open case belongs in a view. Waiting means waiting for this person's approval. */
+export function inView(item: CaseSummary, view: View, user: User): boolean {
+  if (view === "person") return item.status === "manual_handling";
+  if (view === "waiting") {
+    const status =
+      user.role === "senior_approver" ? "awaiting_senior_approval" : "awaiting_approval";
+    return item.status === status;
+  }
+  return true;
 }
 
 /** Whether the deadline clock stands still on a day. */

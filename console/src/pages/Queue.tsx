@@ -1,32 +1,39 @@
 import { Search } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { useCases } from "../api/queries";
-import type { CaseSummary, SlaBand, User } from "../api/types";
+import type { CaseSummary, SlaBand } from "../api/types";
 import { canDecide, useSession } from "../auth/session";
 import { LabelIcon } from "../components/LabelIcon";
 import { Card, Problem } from "../components/ui";
-import { type Days, daysShown, isDayOff, matches, span } from "../lib/board";
+import { type Days, daysShown, inView, isDayOff, matches, span, viewOf } from "../lib/board";
 import { BAND_NAMES, dayAndTime, dayNumber, duration, money, words } from "../lib/format";
 
 export function Queue() {
   const { user } = useSession();
+  const [params] = useSearchParams();
+  const view = viewOf(params);
   const open = useCases("open");
   const finished = useCases("finished");
   const [typed, setTyped] = useState("");
   const [band, setBand] = useState<SlaBand | "">("");
 
-  const cases = open.data ?? [];
+  if (view === "finished") return <Finished />;
+
+  const all = open.data ?? [];
+  const cases = all.filter((item) => inView(item, view, user));
   const shown = cases.filter((item) => matches(item, typed) && (!band || item.sla_band === band));
-  const waiting = cases.filter((item) => item.status === waitingStatus(user));
+  const waiting = all.filter((item) => inView(item, "waiting", user));
+  const waitingTitle = canDecide(user) ? "Waiting for your approval" : "Waiting for approval";
+  const title = { all: "Deadline board", waiting: waitingTitle, person: "Needs a person" }[view];
 
   return (
     <main>
       <section className="card">
         <header className="board-header">
           <div>
-            <h1>Deadline board</h1>
+            <h1>{title}</h1>
             <p className="muted">
               {open.data ? summaryOf(cases) : "Every open case against its SBP deadline."}
             </p>
@@ -58,7 +65,7 @@ export function Queue() {
         {open.data && (
           <Board
             cases={shown}
-            days={daysShown(cases, new Date())}
+            days={daysShown(all, new Date())}
             isFiltered={shown.length < cases.length}
           />
         )}
@@ -67,34 +74,59 @@ export function Queue() {
         </p>
       </section>
 
-      <div className="columns halves">
-        <Card title={canDecide(user) ? "Waiting for your approval" : "Waiting for approval"}>
-          {waiting.length === 0 && <p className="muted">Nothing is waiting.</p>}
-          {waiting.map((item) => (
-            <Row key={item.id} item={item} detail={item.labels.map(words).join(", ")}>
-              <Link className="button" to={`/cases/${item.id}/reply`}>
-                {canDecide(user) ? "Review" : "Open"}
-              </Link>
-            </Row>
-          ))}
-        </Card>
-        <Card title="Finished lately">
-          <Problem error={finished.error} />
-          {finished.data?.length === 0 && <p className="muted">No case has been finished yet.</p>}
-          {finished.data?.slice(0, 5).map((item) => (
-            <Row
-              key={item.id}
-              item={item}
-              detail={item.closed_at ? `Closed ${dayAndTime(item.closed_at)}` : words(item.status)}
-            >
-              <Link className="button" to={`/cases/${item.id}`}>
-                Open
-              </Link>
-            </Row>
-          ))}
-        </Card>
-      </div>
+      {view === "all" && (
+        <div className="columns halves">
+          <Card title={waitingTitle}>
+            {waiting.length === 0 && <p className="muted">Nothing is waiting.</p>}
+            {waiting.map((item) => (
+              <Row key={item.id} item={item} detail={item.labels.map(words).join(", ")}>
+                <Link className="button" to={`/cases/${item.id}/reply`}>
+                  {canDecide(user) ? "Review" : "Open"}
+                </Link>
+              </Row>
+            ))}
+          </Card>
+          <Card title="Finished lately">
+            <FinishedRows cases={finished.data?.slice(0, 5)} error={finished.error} />
+          </Card>
+        </div>
+      )}
     </main>
+  );
+}
+
+function Finished() {
+  const finished = useCases("finished");
+  return (
+    <main>
+      <section className="card">
+        <h1>Finished cases</h1>
+        <p className="muted">The latest first. Open one to see its reply and its audit trail.</p>
+        <div>
+          <FinishedRows cases={finished.data} error={finished.error} />
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function FinishedRows({ cases, error }: { cases: CaseSummary[] | undefined; error: Error | null }) {
+  return (
+    <>
+      <Problem error={error} />
+      {cases?.length === 0 && <p className="muted">No case has been finished yet.</p>}
+      {cases?.map((item) => (
+        <Row
+          key={item.id}
+          item={item}
+          detail={item.closed_at ? `Closed ${dayAndTime(item.closed_at)}` : words(item.status)}
+        >
+          <Link className="button" to={`/cases/${item.id}`}>
+            Open
+          </Link>
+        </Row>
+      ))}
+    </>
   );
 }
 
@@ -137,7 +169,7 @@ function Board({
 
   if (cases.length === 0) {
     return (
-      <p className="empty">{isFiltered ? "No open case matches." : "There are no open cases."}</p>
+      <p className="empty">{isFiltered ? "No open case matches." : "No case is here right now."}</p>
     );
   }
   return (
@@ -153,7 +185,7 @@ function Board({
         <small className="board-step">Next step</small>
       </div>
       {cases.map((item) => {
-        const isWaiting = item.status === waitingStatus(user);
+        const isWaiting = inView(item, "waiting", user);
         return (
           <Link
             key={item.id}
@@ -239,10 +271,6 @@ function Day({ day, isToday }: { day: number; isToday: boolean }) {
     </span>
   );
 }
-
-/** The status of a case that waits for this person's approval. */
-const waitingStatus = (user: User) =>
-  user.role === "senior_approver" ? "awaiting_senior_approval" : "awaiting_approval";
 
 function summaryOf(cases: CaseSummary[]): string {
   const late = cases.filter((item) => item.sla_band === "breached").length;

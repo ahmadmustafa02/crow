@@ -292,31 +292,10 @@ label {
 /* Frame */
 .layout {
   display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
+  grid-template-columns: 218px minmax(0, 1fr);
   gap: 16px;
   min-height: 100vh;
   padding: 15px;
-}
-.rail {
-  position: sticky;
-  top: 15px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-  height: calc(100vh - 30px);
-  padding: 18px 0;
-  border-radius: 20px;
-  background: #fff;
-}
-.rail-link {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--primary-soft);
-  color: var(--primary);
 }
 .page,
 .page > main {
@@ -324,36 +303,87 @@ label {
   flex-direction: column;
   gap: 16px;
 }
-.top-bar {
+.sidebar {
+  position: sticky;
+  top: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: calc(100vh - 30px);
+  padding: 18px 12px 12px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: #fff;
+}
+.sidebar-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.top-tab,
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 44px;
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 14px;
-  background: #fff;
-  font-weight: 500;
-}
-.top-tab {
-  border: 5px solid #fff;
-  color: var(--text);
-  font-weight: 600;
+  padding: 0 8px 8px;
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
-.top-tab.active {
+.sidebar-group {
+  display: grid;
+  gap: 2px;
+}
+.sidebar-group + .sidebar-group {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-item svg {
+  flex: none;
+}
+.nav-item:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+.nav-item[aria-current] {
   background: var(--primary-soft);
-  color: var(--primary);
+  color: #3245ec;
+}
+.nav-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.nav-item[aria-current] .nav-count {
+  color: inherit;
+}
+.sidebar-user {
+  display: grid;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .user {
-  padding-left: 6px;
-  line-height: 1.2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 5px;
+  line-height: 1.25;
 }
 .avatar {
   display: grid;
@@ -1170,15 +1200,74 @@ td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* On a small laptop the board needs the room, so the menu keeps only its icons. */
+@media (min-width: 901px) and (max-width: 1400px) {
+  .layout {
+    grid-template-columns: 66px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding-inline: 10px;
+  }
+  .sidebar-brand span,
+  .sidebar-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+  .nav-count {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: #e2e6f1;
+    color: var(--ink) !important;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 17px;
+    text-align: center;
+  }
+  .sidebar-brand,
+  .user {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
 @media (max-width: 900px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding: 10px;
   }
-  .rail {
+  .sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    padding: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sidebar-brand {
+    padding: 0 4px;
+  }
+  .sidebar-brand span,
+  .user {
     display: none;
   }
-  .top-bar .user > :last-child {
-    display: none;
+  .sidebar-group,
+  .sidebar-user {
+    display: flex;
+    margin: 0;
+    padding: 0 !important;
+    border: 0 !important;
   }
   .board-header {
     flex-wrap: wrap;

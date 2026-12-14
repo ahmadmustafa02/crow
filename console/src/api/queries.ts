@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { canDecide, useSession } from "../auth/session";
+import { canDecide, canReadCases, useSession } from "../auth/session";
 import { get, post } from "./client";
 import type {
   Analytics,
@@ -35,8 +35,10 @@ function useLive<T>(key: readonly string[], path: string, isEnabled = true) {
   });
 }
 
-export const useCases = (show: "open" | "finished") =>
-  useLive<CaseSummary[]>(["cases", show], `/cases?show=${show}`);
+export function useCases(show: "open" | "finished") {
+  const { user } = useSession();
+  return useLive<CaseSummary[]>(["cases", show], `/cases?show=${show}`, canReadCases(user));
+}
 
 export const useSummary = (caseId: string) =>
   useLive<CaseSummary>(["case", caseId, "summary"], `/cases/${caseId}/summary`);

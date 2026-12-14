@@ -34,7 +34,9 @@ const FIGURES: Analytics = {
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async () => Response.json(FIGURES));
+  fetchMock.mockImplementation(async (path) =>
+    Response.json(String(path).includes("/analytics") ? FIGURES : []),
+  );
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(cleanup);
@@ -72,7 +74,7 @@ test("choosing a period asks for its figures", async () => {
 
   await userEvent.selectOptions(await screen.findByLabelText("Period"), "Last 90 days");
 
-  expect(fetchMock.mock.lastCall?.[0]).toBe("/api/analytics?days=90");
+  expect(fetchMock.mock.calls.map(([path]) => path)).toContain("/api/analytics?days=90");
 });
 
 test("officers and administrators are not offered analytics", () => {
