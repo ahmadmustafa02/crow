@@ -22,9 +22,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.agents import control
 from app.agents.chat_completions import ChatCompletionsProvider
 from app.agents.llm import Message, Model, ModelFailedError, ModelUnavailableError
-from app.agents.payment_records import PaymentRecords, UnknownPaymentError, format_moment
+from app.agents.payment_records import (
+    SETTLED,
+    PaymentRecords,
+    UnknownPaymentError,
+    format_moment,
+)
 from app.core.config import Settings
-from app.domain.enums import DiagnosisLabel, EventType, PaymentState
+from app.domain.enums import DiagnosisLabel, EventType
 from app.investigation.baseline import classify
 from app.models import Complaint, Event, Payment
 from app.schemas.base import InputModel
@@ -265,7 +270,6 @@ _PROOF = {
     DiagnosisLabel.CREDITED_LATE: EventType.CREDITED,
     DiagnosisLabel.NO_FAULT: EventType.CREDITED,
 }
-_SETTLED = frozenset({PaymentState.CREDITED, PaymentState.REVERSED})
 
 
 def find_problem(step: Conclude, payment: Payment, records: PaymentRecords) -> str | None:
@@ -287,13 +291,18 @@ def find_problem(step: Conclude, payment: Payment, records: PaymentRecords) -> s
         (not own, "Cite at least one event of P1."),
         (unproved is not None, f"Cite the event of P1 that shows it was {unproved}."),
         (
-            DiagnosisLabel.STUCK in labels and payment.state in _SETTLED,
+            DiagnosisLabel.STUCK in labels and payment.state in SETTLED,
             f"P1 is not stuck: its state is {payment.state}.",
         ),
         (
             DiagnosisLabel.DUPLICATE in labels and not records.is_charged_twice(cited),
             "For a duplicate, cite two separate debits within 10 minutes, of the same amount to "
             "the same recipient, of which at most one was credited.",
+        ),
+        (
+            {DiagnosisLabel.DUPLICATE, DiagnosisLabel.STUCK} <= labels
+            and records.is_other_charge_settled(cited),
+            "The other charge was credited or returned, so the label is duplicate alone.",
         ),
         (
             DiagnosisLabel.CREDITED_LATE in labels and not is_late,

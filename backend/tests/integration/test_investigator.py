@@ -244,6 +244,22 @@ async def test_duplicate_comes_first_whatever_order_the_model_names_them_in(
     assert finding.diagnosis.labels == (DiagnosisLabel.DUPLICATE, DiagnosisLabel.STUCK)
 
 
+async def test_duplicate_of_a_transfer_that_arrived_is_not_stuck(office: Office) -> None:
+    await office.pay(EventType.DEBITED, EventType.FORWARDED, EventType.CREDITED)
+    charged_again = await office.pay_again(EventType.DEBITED)
+    look = {"action": "get_timeline", "payment": "P2"}
+    cite = ["E1", "E2"]
+    model = ScriptedModel(
+        SEARCH, look, conclude("duplicate", "stuck", cite=cite), conclude("duplicate", cite=cite)
+    )
+
+    finding = await office.investigate(charged_again, model)
+
+    assert finding is not None
+    assert finding.diagnosis.labels == (DiagnosisLabel.DUPLICATE,)
+    assert "duplicate alone" in model.last_result["error"]
+
+
 async def test_late_credit_is_not_called_normal(office: Office) -> None:
     payment = await office.pay(EventType.DEBITED, EventType.FORWARDED)
     await office.pay(EventType.CREDITED, start=45)
