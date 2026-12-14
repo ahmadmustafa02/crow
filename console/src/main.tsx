@@ -2,15 +2,17 @@ import "@fontsource-variable/figtree";
 import "./styles.css";
 import "./sign-in.css";
 import "./console.css";
+import "./customer.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 
 import { ApiError } from "./api/client";
 import { App } from "./App";
 import { SessionProvider } from "./auth/SessionProvider";
+import { Phone } from "./pages/Phone";
 
 const queries = new QueryClient({
   defaultOptions: {
@@ -29,9 +31,18 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queries}>
       <BrowserRouter>
-        <SessionProvider>
-          <App />
-        </SessionProvider>
+        <Routes>
+          {/* The customer in the live demo, who has no account. */}
+          <Route path="phone/:code" element={<Phone />} />
+          <Route
+            path="*"
+            element={
+              <SessionProvider>
+                <App />
+              </SessionProvider>
+            }
+          />
+        </Routes>
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

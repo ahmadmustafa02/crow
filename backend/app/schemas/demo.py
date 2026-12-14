@@ -37,6 +37,24 @@ class DemoPayment(ReadModel):
     records: int = Field(description="How many records the payment left in the sources.")
 
 
-class DemoComplaintIn(InputModel):
-    payment_id: UUID
+class DemoMessageIn(InputModel):
     text: str = Field(min_length=1, max_length=500)
+
+
+class DemoPhone(ReadModel):
+    """A phone that plays the customer, as the officer's screen sees it."""
+
+    code: str
+    is_open: bool = Field(description="Whether a phone has opened the code.")
+    payment: DemoPayment | None
+    problem: DiagnosisLabel | None
+    text: str | None
+    case_id: UUID | None
+
+
+class DemoChat(ReadModel):
+    """What the customer sees. It names neither the case nor the finding."""
+
+    payment: DemoPayment | None
+    text: str | None
+    reply: str | None = Field(description="The approved reply, once it has been sent.")

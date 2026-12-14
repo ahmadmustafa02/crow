@@ -41,6 +41,9 @@ OPEN = {
     "POST /events",
     "POST /events/batch",
     "POST /complaints",
+    "GET /demo/phones/{code}/chat",
+    "POST /demo/phones/{code}/payments",
+    "POST /demo/phones/{code}/complaints",
 }
 PROTECTED = {
     "GET /agents/status": SEES_AGENTS,
@@ -58,8 +61,9 @@ PROTECTED = {
     "GET /cases/{case_id}/evidence-packs": EXPORTS,
     "GET /evidence-packs/{pack_id}": EXPORTS,
     "GET /demo": DECIDES,
-    "POST /demo/payments": DECIDES,
-    "POST /demo/complaints": DECIDES,
+    "POST /demo/phones": DECIDES,
+    "GET /demo/phones/{code}": DECIDES,
+    "POST /demo/phones/{code}/rounds": DECIDES,
     "GET /payments/{payment_id}/timeline": READS,
     "POST /cases/{case_id}/evidence-packs": EXPORTS,
     "POST /drafts/{draft_id}/approve": DECIDES,
